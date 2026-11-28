@@ -5,6 +5,7 @@ on:
     branches:
       - feature/petali-regali-occasioni-2026-11-22
       - feature/petali-regali-gif-fedelta-20261128
+      - feature/petali-firebase-integrazione-20261128
   workflow_dispatch:
 
 permissions:
@@ -28,6 +29,8 @@ jobs:
       - name: Verify PETALI and test payment paths
         working-directory: android-snapshot-2026-10-27
         shell: bash
+        env:
+          PETALI_FIREBASE_API_KEY: ${{ vars.PETALI_FIREBASE_API_KEY }}
         run: |
           set -euo pipefail
           python3 verifica_petali.py
