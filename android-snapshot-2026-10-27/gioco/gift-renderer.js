@@ -67,9 +67,10 @@ function bloomParts(m,item){
  const byNode=new Map();
  for(const d of m.drawables){if(!byNode.has(d.node.id))byNode.set(d.node.id,[]);byNode.get(d.node.id).push(d)}
  const entries=[...byNode.values()].map(ds=>({node:ds[0].node,b:boundsFor(ds)}));
- const petals=entries.filter(e=>/curved petal|ray floret|(?:inner|outer) tepal|broad petal|sepal \\d+|^PETALO_\\d+$/i.test(e.node.name)||(/^Orchid flower \\d+ Sepal/i.test(e.node.name)));
+ const pattern={rose:/Rose layer \d+ curved petal \d+/i,tulip:/tulip tulip (inner|outer) tepal \d+$/i,sunflower:/sunflower finite ray floret \d+$/i,orchid:/Orchid flower \d+ (Broad petal|Sepal)/i,hydrangea:/Hydrangea Floret \d+ enlarged sepal \d+/i,lavender:/^PETALO_\d+$/i,petals:/^PETALO_\d+$/i}[item.metodo];
+ const petals=entries.filter(e=>pattern?.test(e.node.name));
  const cores=entries.filter(e=>/^CENTRO_\\d+$|(?:Hydrangea Floret \\d+ centre)|(?:Orchid flower \\d+ (?:centre|center|column))|(?:sunflower.*(?:disc|center|centre))/i.test(e.node.name));
- if(!petals.length)throw Error('No independent floral surfaces for bloom: '+item.id);
+ if(!petals.length)return new Map();
  const shared=petals.reduce((a,e)=>a.map((x,k)=>x+e.b.mid[k]/petals.length),[0,0,0]);
  const worldAxis=['rose','tulip','sunflower'].includes(item.metodo)?[0,1,0]:[0,0,1];
  const meanHeight=Math.min(...petals.map(e=>dot(e.b.min,worldAxis)));
@@ -114,7 +115,7 @@ gl.bindVertexArray(null);}
  current=(await catalog()).find(x=>x.id===key);
  if(!current||typeof current.file!=='string'||!/^models\/|^modelli\/|^\.\//.test(current.file)){if(!current||typeof current.file!=='string'||current.file.includes('..')||current.file.includes(':'))throw Error('Missing 3D flower')}
  init();const response=await fetch('15-fiori-3d/'+current.file);if(!response.ok)throw Error('Missing 3D model');model=await createModel(await response.arrayBuffer(),current);center=model.mid;radius=model.radius;model.bloomParts=bloomParts(model,current);
- return Object.freeze({frame(phase=1){if(closed||lost)throw Error('Renderer unavailable');bloom=Math.max(0,Math.min(1,phase));yaw=-.26;pitch=.12;draw();return canvas},close});
+ return Object.freeze({frame(phase=1){if(closed||lost)throw Error('Renderer unavailable');bloom=Math.max(0,Math.min(1,phase));if(bloom<1&&!model.bloomParts.size)throw Error('No independent floral surfaces for bloom: '+current.id);yaw=-.26;pitch=.12;draw();return canvas},close});
  }catch(e){close();throw e}
 }
 w.PetaliGiftRenderer=Object.freeze({open});
