@@ -29,7 +29,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "È in sospeso un invio. Riprova con gli stessi dati.",
     "emailSent": "Controlla la tua email e inserisci il codice ricevuto.",
     "legacy": "I crediti locali precedenti restano sul dispositivo e non sono trasferibili.",
-    "loading": "Caricamento…"
+    "loading": "Caricamento…",
+    "password": "Password",
+    "signIn": "Accedi",
+    "register": "Registrati",
+    "resetPassword": "Password dimenticata?",
+    "verifyEmail": "Verifica il link ricevuto via email, poi accedi.",
+    "resetSent": "Se l'account esiste, riceverai un'email per reimpostare la password.",
+    "recentLogin": "Conferma la password per eliminare l'account"
   },
   "en": {
     "account": "Account",
@@ -61,7 +68,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "A transfer is pending. Retry with the same details.",
     "emailSent": "Check your email and enter the code you received.",
     "legacy": "Previous local credits stay on this device and cannot be transferred.",
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "password": "Password",
+    "signIn": "Sign in",
+    "register": "Register",
+    "resetPassword": "Forgot password?",
+    "verifyEmail": "Verify the link in your email, then sign in.",
+    "resetSent": "If the account exists, you will receive a password reset email.",
+    "recentLogin": "Confirm your password to delete the account"
   },
   "es": {
     "account": "Cuenta",
@@ -93,7 +107,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Hay una transferencia pendiente. Reintenta con los mismos datos.",
     "emailSent": "Revisa tu correo e introduce el código recibido.",
     "legacy": "Los créditos locales anteriores se conservan en este dispositivo y no son transferibles.",
-    "loading": "Cargando…"
+    "loading": "Cargando…",
+    "password": "Contraseña",
+    "signIn": "Iniciar sesión",
+    "register": "Registrarse",
+    "resetPassword": "¿Olvidaste la contraseña?",
+    "verifyEmail": "Verifica el enlace de tu correo y después inicia sesión.",
+    "resetSent": "Si la cuenta existe, recibirás un correo para restablecer la contraseña.",
+    "recentLogin": "Confirma la contraseña para eliminar la cuenta"
   },
   "pt": {
     "account": "Conta",
@@ -125,7 +146,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Há uma transferência pendente. Repete com os mesmos dados.",
     "emailSent": "Verifica o e-mail e introduz o código recebido.",
     "legacy": "Os créditos locais anteriores ficam no dispositivo e não são transferíveis.",
-    "loading": "A carregar…"
+    "loading": "A carregar…",
+    "password": "Palavra-passe",
+    "signIn": "Entrar",
+    "register": "Registar",
+    "resetPassword": "Esqueceu a palavra-passe?",
+    "verifyEmail": "Confirme o link no seu email e entre.",
+    "resetSent": "Se a conta existir, receberá um email para redefinir a palavra-passe.",
+    "recentLogin": "Confirme a palavra-passe para eliminar a conta"
   },
   "fr": {
     "account": "Compte",
@@ -157,7 +185,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Un transfert est en attente. Réessayez avec les mêmes données.",
     "emailSent": "Consultez votre e-mail et saisissez le code reçu.",
     "legacy": "Les anciens crédits locaux restent sur cet appareil et ne sont pas transférables.",
-    "loading": "Chargement…"
+    "loading": "Chargement…",
+    "password": "Mot de passe",
+    "signIn": "Se connecter",
+    "register": "S'inscrire",
+    "resetPassword": "Mot de passe oublié ?",
+    "verifyEmail": "Confirmez le lien reçu par e-mail, puis connectez-vous.",
+    "resetSent": "Si le compte existe, vous recevrez un e-mail de réinitialisation.",
+    "recentLogin": "Confirmez votre mot de passe pour supprimer le compte"
   },
   "de": {
     "account": "Konto",
@@ -189,7 +224,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Eine Übertragung steht aus. Wiederhole mit denselben Daten.",
     "emailSent": "Prüfe deine E-Mail und gib den erhaltenen Code ein.",
     "legacy": "Bisherige lokale Credits bleiben auf dem Gerät und sind nicht übertragbar.",
-    "loading": "Wird geladen…"
+    "loading": "Wird geladen…",
+    "password": "Passwort",
+    "signIn": "Anmelden",
+    "register": "Registrieren",
+    "resetPassword": "Passwort vergessen?",
+    "verifyEmail": "Bestätige den Link in deiner E-Mail und melde dich an.",
+    "resetSent": "Falls das Konto existiert, erhältst du eine E-Mail zum Zurücksetzen.",
+    "recentLogin": "Bestätige dein Passwort, um das Konto zu löschen"
   },
   "nl": {
     "account": "Account",
@@ -221,7 +263,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Een overdracht is in behandeling. Probeer met dezelfde gegevens opnieuw.",
     "emailSent": "Controleer je e-mail en voer de ontvangen code in.",
     "legacy": "Eerdere lokale credits blijven op dit apparaat en zijn niet overdraagbaar.",
-    "loading": "Laden…"
+    "loading": "Laden…",
+    "password": "Wachtwoord",
+    "signIn": "Inloggen",
+    "register": "Registreren",
+    "resetPassword": "Wachtwoord vergeten?",
+    "verifyEmail": "Bevestig de link in je e-mail en log daarna in.",
+    "resetSent": "Als het account bestaat, ontvang je een e-mail om je wachtwoord te herstellen.",
+    "recentLogin": "Bevestig je wachtwoord om het account te verwijderen"
   },
   "pl": {
     "account": "Konto",
@@ -253,7 +302,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Przelew oczekuje. Ponów z tymi samymi danymi.",
     "emailSent": "Sprawdź e-mail i wpisz otrzymany kod.",
     "legacy": "Poprzednie lokalne kredyty pozostają na urządzeniu i nie podlegają przeniesieniu.",
-    "loading": "Ładowanie…"
+    "loading": "Ładowanie…",
+    "password": "Hasło",
+    "signIn": "Zaloguj się",
+    "register": "Zarejestruj się",
+    "resetPassword": "Nie pamiętasz hasła?",
+    "verifyEmail": "Potwierdź link w wiadomości e-mail, a następnie się zaloguj.",
+    "resetSent": "Jeśli konto istnieje, otrzymasz e-mail do resetowania hasła.",
+    "recentLogin": "Potwierdź hasło, aby usunąć konto"
   },
   "ru": {
     "account": "Аккаунт",
@@ -285,7 +341,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Есть незавершённый перевод. Повторите с теми же данными.",
     "emailSent": "Проверьте почту и введите полученный код.",
     "legacy": "Прежние локальные кредиты остаются на устройстве и не переводятся.",
-    "loading": "Загрузка…"
+    "loading": "Загрузка…",
+    "password": "Пароль",
+    "signIn": "Войти",
+    "register": "Зарегистрироваться",
+    "resetPassword": "Забыли пароль?",
+    "verifyEmail": "Подтвердите ссылку в письме, затем войдите.",
+    "resetSent": "Если аккаунт существует, вы получите письмо для сброса пароля.",
+    "recentLogin": "Подтвердите пароль для удаления аккаунта"
   },
   "tr": {
     "account": "Hesap",
@@ -317,7 +380,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "Bekleyen transfer var. Aynı bilgilerle tekrar dene.",
     "emailSent": "E-postanı kontrol et ve gelen kodu gir.",
     "legacy": "Önceki yerel krediler cihazda kalır ve aktarılamaz.",
-    "loading": "Yükleniyor…"
+    "loading": "Yükleniyor…",
+    "password": "Şifre",
+    "signIn": "Giriş yap",
+    "register": "Kaydol",
+    "resetPassword": "Şifrenizi mi unuttunuz?",
+    "verifyEmail": "E-postanızdaki bağlantıyı doğrulayın, sonra giriş yapın.",
+    "resetSent": "Hesap varsa şifre sıfırlama e-postası alırsınız.",
+    "recentLogin": "Hesabı silmek için şifrenizi doğrulayın"
   },
   "ar": {
     "account": "الحساب",
@@ -349,7 +419,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "هناك تحويل معلّق. أعد المحاولة بالبيانات نفسها.",
     "emailSent": "تحقق من بريدك وأدخل الرمز المستلم.",
     "legacy": "تبقى الأرصدة المحلية السابقة على جهازك ولا يمكن تحويلها.",
-    "loading": "جارٍ التحميل…"
+    "loading": "جارٍ التحميل…",
+    "password": "كلمة المرور",
+    "signIn": "تسجيل الدخول",
+    "register": "إنشاء حساب",
+    "resetPassword": "هل نسيت كلمة المرور؟",
+    "verifyEmail": "أكّد الرابط في بريدك الإلكتروني ثم سجّل الدخول.",
+    "resetSent": "إذا كان الحساب موجودًا، ستتلقى رسالة لإعادة تعيين كلمة المرور.",
+    "recentLogin": "أكّد كلمة المرور لحذف الحساب"
   },
   "zh": {
     "account": "账户",
@@ -381,7 +458,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "有待确认的转账，请用相同信息重试。",
     "emailSent": "查看邮件并输入收到的验证码。",
     "legacy": "以前的本地积分保留在设备上，不可转移。",
-    "loading": "正在加载…"
+    "loading": "正在加载…",
+    "password": "密码",
+    "signIn": "登录",
+    "register": "注册",
+    "resetPassword": "忘记密码？",
+    "verifyEmail": "请确认邮件中的链接，然后登录。",
+    "resetSent": "如果账户存在，你将收到密码重置邮件。",
+    "recentLogin": "确认密码以删除账户"
   },
   "hi": {
     "account": "खाता",
@@ -413,7 +497,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "एक ट्रांसफ़र लंबित है। उसी जानकारी से फिर प्रयास करें।",
     "emailSent": "ईमेल देखें और प्राप्त कोड दर्ज करें।",
     "legacy": "पुराने स्थानीय क्रेडिट डिवाइस पर रहते हैं और ट्रांसफ़र नहीं होते।",
-    "loading": "लोड हो रहा है…"
+    "loading": "लोड हो रहा है…",
+    "password": "पासवर्ड",
+    "signIn": "साइन इन करें",
+    "register": "पंजीकरण करें",
+    "resetPassword": "पासवर्ड भूल गए?",
+    "verifyEmail": "ईमेल में दिए लिंक की पुष्टि करें, फिर साइन इन करें।",
+    "resetSent": "यदि खाता मौजूद है, तो पासवर्ड रीसेट ईमेल मिलेगा।",
+    "recentLogin": "खाता हटाने के लिए पासवर्ड की पुष्टि करें"
   },
   "ja": {
     "account": "アカウント",
@@ -445,7 +536,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "処理中の送信があります。同じ内容で再試行してください。",
     "emailSent": "メールを確認し、受け取ったコードを入力してください。",
     "legacy": "以前の端末内クレジットは端末に残り、移行できません。",
-    "loading": "読み込み中…"
+    "loading": "読み込み中…",
+    "password": "パスワード",
+    "signIn": "ログイン",
+    "register": "登録",
+    "resetPassword": "パスワードをお忘れですか？",
+    "verifyEmail": "メールのリンクを確認してからログインしてください。",
+    "resetSent": "アカウントが存在する場合、パスワード再設定メールが届きます。",
+    "recentLogin": "アカウントを削除するにはパスワードを確認してください"
   },
   "ko": {
     "account": "계정",
@@ -477,7 +575,14 @@ window.PetaliWalletLabels={
     "pendingRetry": "대기 중인 송금이 있습니다. 같은 정보로 다시 시도하세요.",
     "emailSent": "이메일을 확인하고 받은 코드를 입력하세요.",
     "legacy": "기존 기기 크레딧은 기기에 남으며 양도할 수 없습니다.",
-    "loading": "불러오는 중…"
+    "loading": "불러오는 중…",
+    "password": "비밀번호",
+    "signIn": "로그인",
+    "register": "가입",
+    "resetPassword": "비밀번호를 잊으셨나요?",
+    "verifyEmail": "이메일 링크를 확인한 후 로그인하세요.",
+    "resetSent": "계정이 존재하면 비밀번호 재설정 이메일을 받게 됩니다.",
+    "recentLogin": "계정을 삭제하려면 비밀번호를 확인하세요"
   },
   "uk": {
     "account": "Обліковий запис",
@@ -509,6 +614,13 @@ window.PetaliWalletLabels={
     "pendingRetry": "Переказ очікує підтвердження. Повторіть з тими самими даними.",
     "emailSent": "Перевірте пошту та введіть отриманий код.",
     "legacy": "Попередні локальні кредити залишаються на пристрої та не переказуються.",
-    "loading": "Завантаження…"
+    "loading": "Завантаження…",
+    "password": "Пароль",
+    "signIn": "Увійти",
+    "register": "Зареєструватися",
+    "resetPassword": "Забули пароль?",
+    "verifyEmail": "Підтвердьте посилання в листі, потім увійдіть.",
+    "resetSent": "Якщо обліковий запис існує, ви отримаєте лист для скидання пароля.",
+    "recentLogin": "Підтвердьте пароль для видалення облікового запису"
   }
 };
