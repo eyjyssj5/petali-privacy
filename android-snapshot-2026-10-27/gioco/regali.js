@@ -31,7 +31,7 @@
     if(!photos.has(id))photos.set(id,(async()=>{
       if(!['rosa-rossa','rosa-gialla'].includes(id)){
         let renderer;
-        try{renderer=await window.PetaliGiftRenderer.open(id);const url=renderer.frame(0).toDataURL('image/png');return await loadImage(url)}catch(e){console.warn("[PETALI] botanical preview fallback",e?.message)}finally{renderer?.close()}
+        try{renderer=await window.PetaliGiftRenderer.open(id);const url=renderer.frame(1).toDataURL('image/png');return await loadImage(url)}catch(e){console.warn("[PETALI] botanical preview fallback",e?.message)}finally{renderer?.close()}
       }
       return loadImage(flowerSrc(id))
     })().catch(e=>{photos.delete(id);throw e}));
@@ -247,8 +247,14 @@
       paintStatus(l[9]);
       await new Promise(resolve=>setTimeout(resolve,30));
       renderer=await window.PetaliGiftRenderer.open(chosenFlower);
-      const frames=[];for(let i=0;i<16;i++){const c=imageCard(renderer.frame(i/16),i/16,480);frames.push(c.getContext("2d").getImageData(0,0,c.width,c.height).data);if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0))}
-      const bytes=window.PetaliGif.encode(480,640,frames,14);
+      const frameCount=24,delay=19,openFrames=20;
+      const frames=[];for(let i=0;i<frameCount;i++){
+        const progress=Math.min(1,i/(openFrames-1));
+        const c=imageCard(renderer.frame(progress),0,480);
+        frames.push(c.getContext("2d").getImageData(0,0,c.width,c.height).data);
+        if(i%4===3)await new Promise(resolve=>setTimeout(resolve,0))
+      }
+      const bytes=window.PetaliGif.encode(480,640,frames,delay);
       const blob=new Blob([bytes],{type:"image/gif"});
       preparedGif={blob,text:giftText()};
       refreshGif();paintStatus(l[7]);
