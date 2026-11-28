@@ -5,7 +5,7 @@
 let catalogPromise;
 const catalog=()=>catalogPromise||(catalogPromise=fetch('15-fiori-3d/catalogo.json').then(r=>{if(!r.ok)throw Error('Missing 3D catalog');return r.json()}).catch(e=>{catalogPromise=null;throw e}));
 async function open(id){
- let gl,prog,loc,current=null,model=null,center=[0,0,0],radius=1,yaw=-.26,pitch=.12,zoom=1,lost=false,closed=false;
+ let gl,prog,loc,current=null,model=null,center=[0,0,0],radius=1,yaw=-.26,pitch=.12,zoom=1,bloom=1,lost=false,closed=false;
  const canvas=document.createElement('canvas');
  canvas.setAttribute('aria-hidden','true');
  canvas.style.cssText='position:fixed;left:-10000px;top:0;width:420px;height:420px;pointer-events:none';
@@ -53,9 +53,59 @@ const groups=[];const labelMap=new Map();function addGroup(name,ids){if(!ids.len
 for(const [name,ids]of labelMap)addGroup(name,ids);
 if(groups.length<6)console.warn('Pochi petali individuali per',item.id,groups.length);
 const mid=min.map((x,k)=>(x+max[k])/2),diag=Math.hypot(...min.map((v,k)=>max[k]-v));return{doc,nodes,drawables:drawable,groups,mid,radius:Math.max(.01,diag*.52),textures};}
+// Only floral surfaces move. The original stems, leaves, textures and open pose stay intact.
+function boundsFor(drawables){
+ const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];
+ for(const d of drawables)for(let x=0;x<2;x++)for(let y=0;y<2;y++)for(let z=0;z<2;z++){
+  const p=d.prim.bounds,q=vtransform(d.node.world,[x?p.max[0]:p.min[0],y?p.max[1]:p.min[1],z?p.max[2]:p.min[2]]);
+  for(let k=0;k<3;k++){min[k]=Math.min(min[k],q[k]);max[k]=Math.max(max[k],q[k]);}
+ }
+ return {min,max,mid:min.map((v,k)=>(v+max[k])/2)};
+}
+const dot=(a,b)=>a.reduce((s,x,i)=>s+x*b[i],0),sub=(a,b)=>a.map((v,i)=>v-b[i]),norm=a=>{const n=Math.hypot(...a);return n>1e-8?a.map(x=>x/n):null},cross=(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]];
+function bloomParts(m,item){
+ const byNode=new Map();
+ for(const d of m.drawables){if(!byNode.has(d.node.id))byNode.set(d.node.id,[]);byNode.get(d.node.id).push(d)}
+ const entries=[...byNode.values()].map(ds=>({node:ds[0].node,b:boundsFor(ds)}));
+ const petals=entries.filter(e=>/curved petal|ray floret|(?:inner|outer) tepal|broad petal|sepal \\d+|^PETALO_\\d+$/i.test(e.node.name)||(/^Orchid flower \\d+ Sepal/i.test(e.node.name)));
+ const cores=entries.filter(e=>/^CENTRO_\\d+$|(?:Hydrangea Floret \\d+ centre)|(?:Orchid flower \\d+ (?:centre|center|column))|(?:sunflower.*(?:disc|center|centre))/i.test(e.node.name));
+ if(!petals.length)throw Error('No independent floral surfaces for bloom: '+item.id);
+ const shared=petals.reduce((a,e)=>a.map((x,k)=>x+e.b.mid[k]/petals.length),[0,0,0]);
+ const worldAxis=['rose','tulip','sunflower'].includes(item.metodo)?[0,1,0]:[0,0,1];
+ const meanHeight=Math.min(...petals.map(e=>dot(e.b.min,worldAxis)));
+ const parts=new Map();
+ for(const e of petals){
+  const n=e.node.name,b=e.b,cluster=n.match(/(?:Orchid flower|Hydrangea Floret) (\\d+)/i);
+  const local=cluster?petals.filter(x=>x.node.name.match(/(?:Orchid flower|Hydrangea Floret) (\\d+)/i)?.[1]===cluster[1]):petals;
+  let center=cluster?local.reduce((a,x)=>a.map((v,k)=>v+x.b.mid[k]/local.length),[0,0,0]):shared;
+  let core=cores.filter(x=>!cluster||x.node.name.match(/(?:Orchid flower|Hydrangea Floret) (\\d+)/i)?.[1]===cluster[1]).sort((a,c)=>Math.hypot(...sub(a.b.mid,b.mid))-Math.hypot(...sub(c.b.mid,b.mid)))[0];
+  if(core)center=core.b.mid;
+  const axial=dot(sub(b.mid,center),worldAxis);
+  let radial=norm(sub(sub(b.mid,center),worldAxis.map(x=>x*axial)));
+  if(!radial)radial=[1,0,0];
+  const tangent=norm(cross(radial,worldAxis));
+  if(!tangent)continue;
+  const extent=b.max.map((x,k)=>(x-b.min[k])/2),half=extent.reduce((v,x,k)=>v+x*Math.abs(radial[k]),0);
+  const inward=Math.min(half,Math.hypot(...sub(b.mid,center))*.85);
+  const anchor=b.mid.map((x,k)=>x-radial[k]*inward);
+  const lower=dot(b.min,worldAxis);
+  for(let k=0;k<3;k++)anchor[k]+=worldAxis[k]*(lower-dot(anchor,worldAxis));
+  if(item.metodo==='rose'||item.metodo==='tulip')for(let k=0;k<3;k++)anchor[k]+=worldAxis[k]*(meanHeight-lower);
+  const angle=item.metodo==='rose'?.67:item.metodo==='tulip'?.75:item.metodo==='sunflower'?.85:item.metodo==='lavender'?.38:.88;
+  const layer=Number(n.match(/layer (\\d+)/i)?.[1]||1);
+  parts.set(e.node.id,{anchor,tangent,angle,delay:item.metodo==='rose'?Math.min(.24,(layer-1)*.025):0});
+ }
+ return parts;
+}
+function bloomMatrix(part,progress){
+ if(!part||progress>=1)return I();
+ const t=Math.max(0,Math.min(1,(progress-part.delay)/(1-part.delay))),eased=t*t*(3-2*t);
+ const angle=part.angle*(1-eased),h=angle/2,q=[...part.tangent.map(v=>v*Math.sin(h)),Math.cos(h)];
+ return mul(mul(tr(part.anchor),qt(q)),tr(part.anchor.map(x=>-x)));
+}
 function isHiddenNode(n){return model?.groups.some(g=>!g.visible&&g.ids.includes(n.id));}
 function draw(){if(!gl)return;const w=canvas.clientWidth,h=canvas.clientHeight;if(w<=0||h<=0)return;const dpr=1,ww=Math.round(w*dpr),hh=Math.round(h*dpr);if(canvas.width!==ww||canvas.height!==hh){canvas.width=ww;canvas.height=hh;gl.viewport(0,0,ww,hh);}gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);if(!model)return;const dist=radius*(current?.metodo==='rose'?2.35:current?.metodo==='tulip'?2.65:current?.metodo==='sunflower'?2.65:current?.metodo==='hydrangea'?2.7:2.85)*zoom,elev=Math.max(-1.43,Math.min(1.43,pitch)),eye=[center[0]+Math.sin(yaw)*Math.cos(elev)*dist,center[1]+Math.sin(elev)*dist,center[2]+Math.cos(yaw)*Math.cos(elev)*dist],vp=mul(perspective(Math.PI/4,w/h,Math.max(radius*.001,.0001),Math.max(radius*100,dist+radius*5)),lookAt(eye,center));gl.useProgram(prog);
-for(const d of model.drawables){if(isHiddenNode(d.node))continue;const p=d.prim,fac=p.base.slice();gl.uniformMatrix4fv(loc.mvp,false,mul(vp,d.node.world));gl.uniformMatrix4fv(loc.model,false,d.node.world);gl.uniform4fv(loc.tint,fac);gl.uniform1i(loc.textured,p.texture?1:0);gl.uniformMatrix3fv(loc.uvmat,false,p.uvm);gl.uniform1f(loc.cutoff,p.cutoff);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.texture);gl.bindVertexArray(p.vao);gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_INT,0);}
+for(const d of model.drawables){if(isHiddenNode(d.node))continue;const p=d.prim,fac=p.base.slice();const world=bloom>=1?d.node.world:mul(bloomMatrix(model.bloomParts.get(d.node.id),bloom),d.node.world);gl.uniformMatrix4fv(loc.mvp,false,mul(vp,world));gl.uniformMatrix4fv(loc.model,false,world);gl.uniform4fv(loc.tint,fac);gl.uniform1i(loc.textured,p.texture?1:0);gl.uniformMatrix3fv(loc.uvmat,false,p.uvm);gl.uniform1f(loc.cutoff,p.cutoff);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,p.texture);gl.bindVertexArray(p.vao);gl.drawElements(gl.TRIANGLES,p.count,gl.UNSIGNED_INT,0);}
 gl.bindVertexArray(null);}
 
  function close(){if(closed)return;closed=true;try{gl?.getExtension('WEBGL_lose_context')?.loseContext()}catch(_){}canvas.remove();model=null;gl=null}
@@ -63,8 +113,8 @@ gl.bindVertexArray(null);}
  const key=id==='tulipano-rosso'?'tulipano':id==='garofano-rosso'?'garofano':id;
  current=(await catalog()).find(x=>x.id===key);
  if(!current||typeof current.file!=='string'||!/^models\/|^modelli\/|^\.\//.test(current.file)){if(!current||typeof current.file!=='string'||current.file.includes('..')||current.file.includes(':'))throw Error('Missing 3D flower')}
- init();const response=await fetch('15-fiori-3d/'+current.file);if(!response.ok)throw Error('Missing 3D model');model=await createModel(await response.arrayBuffer(),current);center=model.mid;radius=model.radius;
- return Object.freeze({frame(phase=0){if(closed||lost)throw Error('Renderer unavailable');yaw=-.26+Math.PI*2*phase;pitch=.12+.06*Math.sin(phase*Math.PI*2);draw();return canvas},close});
+ init();const response=await fetch('15-fiori-3d/'+current.file);if(!response.ok)throw Error('Missing 3D model');model=await createModel(await response.arrayBuffer(),current);center=model.mid;radius=model.radius;model.bloomParts=bloomParts(model,current);
+ return Object.freeze({frame(phase=1){if(closed||lost)throw Error('Renderer unavailable');bloom=Math.max(0,Math.min(1,phase));yaw=-.26;pitch=.12;draw();return canvas},close});
  }catch(e){close();throw e}
 }
 w.PetaliGiftRenderer=Object.freeze({open});
