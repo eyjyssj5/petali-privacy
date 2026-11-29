@@ -201,9 +201,9 @@
       const platform = window.PetaliNative?.platform || "web";
       // Android WebView non supporta in modo affidabile Web Share.
       // Passiamo il PNG al plugin nativo: apre ACTION_SEND con selettore app.
-      if (platform === "android") {
+      if (platform === "android" || platform === "ios") {
         const nativeShare = window.PetaliNative?.ShareGift;
-        if (!nativeShare?.shareImage) throw new Error("PetaliShare Android non registrato");
+        if (!nativeShare?.shareImage) throw new Error("PetaliShare native unavailable");
         const encoded = imageCard(img).toDataURL("image/png").split(",")[1];
         if (!encoded) throw new Error("PNG non generato");
         await nativeShare.shareImage({ pngBase64: encoded, text });
@@ -242,7 +242,7 @@
     try{
       if(!hasPremium()){
         const ads=window.PetaliNative?.RewardAds;
-        if(!ads?.available?.()||await ads.watch()!==true){paintStatus(l[8]);return}
+        try{if(!ads?.available?.()||await ads.watch()!==true){paintStatus(l[8]);return}}catch(error){console.warn("[PETALI GIF ad]",error?.message);paintStatus(l[8]);return}
       }
       paintStatus(l[9]);
       await new Promise(resolve=>setTimeout(resolve,30));
@@ -258,14 +258,14 @@
       const blob=new Blob([bytes],{type:"image/gif"});
       preparedGif={blob,text:giftText()};
       refreshGif();paintStatus(l[7]);
-    }catch(error){console.error("[PETALI GIF]",error);paintStatus(t("failed"))}
+    }catch(error){console.error("[PETALI GIF generation]",error);paintStatus(({it:"Impossibile creare la GIF. Riprova.",en:"Unable to create the GIF. Try again.",es:"No se pudo crear el GIF. Inténtalo de nuevo.",pt:"Não foi possível criar o GIF. Tenta novamente.",fr:"Impossible de créer le GIF. Réessayez.",de:"GIF konnte nicht erstellt werden. Erneut versuchen.",nl:"GIF maken mislukt. Probeer opnieuw.",pl:"Nie udało się utworzyć GIF-a. Spróbuj ponownie.",ru:"Не удалось создать GIF. Повторите попытку.",tr:"GIF oluşturulamadı. Tekrar deneyin.",ar:"تعذر إنشاء الصورة المتحركة. حاول مرة أخرى.",zh:"无法创建 GIF，请重试。",hi:"GIF नहीं बन सकी। फिर कोशिश करें।",ja:"GIFを作成できませんでした。再試行してください。",ko:"GIF를 만들 수 없습니다. 다시 시도하세요.",uk:"Не вдалося створити GIF. Спробуйте ще раз."})[lang]||"Unable to create the GIF. Try again.")}
     finally{renderer?.close();gifBusy=false;controls.forEach((x,i)=>x.disabled=previous[i]);$("regalo-condividi").disabled=!unlocked(chosenFlower)}
   }
   async function shareAnimation(){
     if(!preparedGif||gifBusy)return;
     try{
       const {blob,text}=preparedGif,platform=window.PetaliNative?.platform||"web";
-      if(platform==="android"){
+      if(platform==="android"||platform==="ios"){
         const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(blob)});
         await window.PetaliNative.ShareGift.shareImage({gifBase64:base64,text});
       }else{
@@ -275,7 +275,7 @@
         else{paintStatus(t("failed"));return}
       }
       preparedGif=null;refreshGif();paintStatus(t("ready"));
-    }catch(error){paintStatus(error?.name==="AbortError"?t("cancel"):t("failed"))}
+    }catch(error){console.error("[PETALI GIF share]",error?.message);paintStatus(error?.name==="AbortError"?t("cancel"):t("failed"))}
   }
   $("regalo-sfondo").addEventListener("change",()=>{invalidateGif();syncPreview()});
   $("regalo-gif").addEventListener("click",()=>void prepareAnimation());

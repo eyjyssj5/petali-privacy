@@ -21,10 +21,11 @@
     for(const frame of frames){
       put(0x21,0xf9,4,0x04);word(delay);put(0,0);
       put(0x2c);word(0);word(0);word(width);word(height);put(0,8);
-      // Clear before the dictionary needs a tenth bit. Literal codes are valid LZW.
+      // Compress with an LZW dictionary reset before a tenth bit is needed.
       let bits=0,acc=0,block=[];const emitByte=v=>{block.push(v);if(block.length===255){put(255,...block);block=[]}};
       const code=v=>{acc|=v<<bits;bits+=9;while(bits>=8){emitByte(acc&255);acc>>>=8;bits-=8}};
-      code(256);let count=0;for(let i=0;i<frame.length;i+=4){if(count===240){code(256);count=0}code(nearest(frame[i],frame[i+1],frame[i+2]));count++}code(257);if(bits)emitByte(acc&255);if(block.length)put(block.length,...block);put(0)
+      const dict=new Map();let next=258,prefix=nearest(frame[0],frame[1],frame[2]);code(256);
+      for(let i=4;i<frame.length;i+=4){const pixel=nearest(frame[i],frame[i+1],frame[i+2]),key=prefix*256+pixel,found=dict.get(key);if(found!==undefined){prefix=found;continue}code(prefix);if(next<510){dict.set(key,next++)}else{code(256);dict.clear();next=258}prefix=pixel}code(prefix);code(257);if(bits)emitByte(acc&255);if(block.length)put(block.length,...block);put(0)
     }
     put(0x3b);return Uint8Array.from(bytes)
   }
