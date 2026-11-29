@@ -4,7 +4,7 @@
 const cfg=w.PetaliWalletConfig||{},native=w.PetaliNative?.platform;
 const enabled=['android','ios'].includes(native)&&cfg.url==='https://petali-credits.eyjyssj.workers.dev'&&/^AIza[A-Za-z0-9_-]{35}$/.test(cfg.key||'');
 const doc=w.document, KEY='petali.wallet.firebase.session.v1', PENDING='petali.wallet.pending.v1', INVITE='petali.wallet.firebase.invite.v1';
-let session=null,snap=null,refreshing=null,dialog=null,dialogKind='account',pendingLogin=null,busy=false,onDeleted=null;
+let session=null,snap=null,refreshing=null,dialog=null,dialogKind='account',pendingLogin=null,busy=false,onDeleted=null,authMode='signin',authEmail='';
 const storage={get(k){try{return JSON.parse(w.localStorage.getItem(k)||'null')}catch{return null}},set(k,v){if(v===null)w.localStorage.removeItem(k);else w.localStorage.setItem(k,JSON.stringify(v))}};
 if(enabled){const stored=storage.get(KEY);if(stored?.access_token&&stored?.refresh_token)session=stored}
 function lang(){return doc.documentElement.lang||'it'}
@@ -48,19 +48,45 @@ async function deleteAccount(password){if(!session?.email||!password)throw new W
 function errorText(e){if(e?.code==='PENDING')return t('pendingRetry');if(e?.code==='RECENT_LOGIN_REQUIRED')return t('recentLogin');if(e?.code==='EMAIL_NOT_VERIFIED')return t('verifyEmail');if(e?.status===400||e?.status===409||e?.status===422)return t('invalid');if(e?.status===401)return t('authRequired');return t('unavailable')}
 function el(tag,txt){const x=doc.createElement(tag);if(txt!==undefined)x.textContent=txt;return x}
 function btn(txt,fn){const b=el('button',txt);b.type='button';b.onclick=fn;return b}
-function field(label,kind='text',value=''){const wrap=el('label',label),input=el('input');input.type=kind;input.value=value;input.autocomplete='off';input.required=true;wrap.append(input);return {wrap,input}}
+function field(label,kind='text',value=''){const wrap=el('label'),input=el('input');wrap.className='petali-wallet-field';wrap.append(el('span',label));input.type=kind;input.value=value;input.autocomplete='off';input.required=true;wrap.append(input);return {wrap,input}}
+function walletLayout(d){
+ const css=el('style');css.textContent=`
+ #petali-wallet-dialog {box-sizing:border-box;width:min(420px,calc(100vw - 24px));max-width:calc(100vw - 24px);max-height:var(--petali-wallet-height,85dvh);margin:auto;padding:20px;overflow:auto;overscroll-behavior:contain;border:1px solid #e5bcd4;border-radius:20px;background:#fff5fa;color:#713858;font-size:16px;line-height:1.4;text-align:start;overflow-wrap:anywhere;scroll-padding:16px}
+ #petali-wallet-dialog::backdrop {background:rgba(60,25,48,.35)}
+ #petali-wallet-dialog h2 {margin:0 0 12px;text-align:center;font-size:24px;line-height:1.2}
+ #petali-wallet-dialog p,#petali-wallet-dialog small {display:block;margin:0 0 12px;font-size:16px;line-height:1.4}
+ #petali-wallet-dialog [role=status]:empty {display:none}
+ #petali-wallet-dialog .petali-wallet-field {display:flex;flex-direction:column;align-items:stretch;gap:6px;margin:0 0 14px;font-size:16px;line-height:1.35;text-align:start}
+ #petali-wallet-dialog .petali-wallet-field input {box-sizing:border-box;display:block;width:100%;max-width:100%;min-width:0;min-height:46px;margin:0;padding:10px 12px;background:#fff;color:#402035;border:1px solid #c9a1ba;border-radius:10px;font:inherit;font-size:16px;line-height:1.3}
+ #petali-wallet-dialog .petali-wallet-consent {display:flex;align-items:flex-start;gap:10px;margin:0 0 14px;font-size:15px;line-height:1.4}
+ #petali-wallet-dialog .petali-wallet-consent input {flex:0 0 20px;width:20px;height:20px;margin:2px 0 0;accent-color:#7d2c61}
+ #petali-wallet-dialog button {box-sizing:border-box;display:block;width:100%;max-width:100%;min-height:44px;margin:8px 0 0;padding:10px 12px;border:1px solid #7d2c61;border-radius:12px;background:#7d2c61;color:#fff;font:inherit;font-size:16px;line-height:1.3;white-space:normal;text-align:center;overflow-wrap:anywhere}
+ #petali-wallet-dialog button.petali-wallet-secondary {background:transparent;color:#713858}
+ #petali-wallet-dialog button:disabled {opacity:.55}
+ `;d.append(css);
+}
+function walletViewport(d){const v=w.visualViewport;const update=()=>{if(v){d.style.setProperty('--petali-wallet-height',Math.max(120,Math.floor(v.height-24))+'px');d.style.top=v.offsetTop+'px';d.style.bottom='auto';d.style.marginTop=Math.max(12,(v.height-d.offsetHeight)/2)+'px'}else d.style.setProperty('--petali-wallet-height','85vh')};update();if(v){v.addEventListener('resize',update);v.addEventListener('scroll',update);d.addEventListener('close',()=>{v.removeEventListener('resize',update);v.removeEventListener('scroll',update)},{once:true})}d.addEventListener('focusin',e=>{if(e.target.tagName==='INPUT')w.setTimeout(()=>{if(doc.activeElement===e.target)e.target.scrollIntoView({block:'nearest'})},250)});return update}
 function open(kind='account',callback=null){
- if(!enabled)return;if(kind==='delete')onDeleted=callback;else onDeleted=null;if(dialog){dialogKind=kind;paint();return}dialogKind=kind;dialog=el('dialog');dialog.id='petali-wallet-dialog';dialog.style.cssText='max-width:min(400px,90vw);max-height:85vh;overflow:auto;border:1px solid #e5bcd4;border-radius:20px;background:#fff5fa;color:#713858;padding:20px';doc.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();dialog=null;pendingLogin=null;onDeleted=null},{once:true});paint();dialog.showModal()
+ if(!enabled)return;if(kind==='delete')onDeleted=callback;else onDeleted=null;if(dialog){dialogKind=kind;paint();return}dialogKind=kind;dialog=el('dialog');dialog.id='petali-wallet-dialog';authMode='signin';authEmail='';doc.body.append(dialog);dialog.addEventListener('close',()=>{dialog.remove();dialog=null;pendingLogin=null;onDeleted=null},{once:true});paint();dialog.showModal();walletViewport(dialog)
 }
 function paint(){
- if(!dialog)return;const d=dialog;d.replaceChildren();const h=el('h2',t(dialogKind==='invite'?'inviteTitle':dialogKind==='send'?'sendTitle':dialogKind==='delete'?'delete':'account'));const status=el('p');status.setAttribute('role','status');
- d.append(h,status);const close=btn(t('close'),()=>{if(!busy)d.close()});
+ if(!dialog)return;const d=dialog;d.replaceChildren();walletLayout(d);d.dir=lang()==='ar'?'rtl':'ltr';const h=el('h2',!session?t(authMode==='register'?'register':authMode==='reset'?'resetPassword':'signIn'):t(dialogKind==='invite'?'inviteTitle':dialogKind==='send'?'sendTitle':dialogKind==='delete'?'delete':'account'));const status=el('p');status.setAttribute('role','status');
+ d.append(h,status);const close=btn(t('close'),()=>{if(!busy)d.close()});close.className='petali-wallet-secondary';
  async function run(fn,ok){if(busy)return;busy=true;const buttons=Array.from(d.querySelectorAll('button'));buttons.forEach(x=>x.disabled=true);status.textContent=t('loading');try{const result=await fn();if(dialog===d){paint();const message=typeof ok==='function'?ok(result):ok;if(message){const node=d.querySelector('[role=status]');if(node)node.textContent=message}}}catch(e){if(dialog===d)status.textContent=errorText(e)}finally{busy=false;buttons.forEach(x=>x.disabled=false)}}
  if(!session){
-  const email=field(t('email'),'email',pendingLogin?.email||''),password=field(t('password'),'password'),invite=field(t('inviteOptional'));invite.input.required=false;invite.input.maxLength=20;email.input.autocomplete='email';password.input.autocomplete='current-password';password.input.minLength=6;
-  const consent=el('label',t('consent'));const check=el('input');check.type='checkbox';consent.prepend(check);
-  const auth=register=>{if(register&&!check.checked){status.textContent=t('consent');return}if(!email.input.reportValidity()||!password.input.reportValidity())return;void run(()=>login(email.input.value.trim().toLowerCase(),password.input.value,invite.input.value.trim().toUpperCase(),register),ok=>ok?null:t('verifyEmail'))};
-  d.append(el('p',t('authRequired')),email.wrap,password.wrap,invite.wrap,consent,btn(t('signIn'),()=>auth(false)),btn(t('register'),()=>auth(true)),btn(t('resetPassword'),()=>{if(email.input.reportValidity())void run(()=>resetPassword(email.input.value.trim().toLowerCase()),t('resetSent'))}));
+  const email=field(t('email'),'email',pendingLogin?.email||authEmail),password=field(t('password'),'password');email.input.autocomplete='email';email.input.dir='ltr';email.input.maxLength=254;password.input.autocomplete=authMode==='register'?'new-password':'current-password';password.input.minLength=6;
+  const switchMode=mode=>{if(busy)return;authEmail=email.input.value;authMode=mode;paint()};
+  const secondary=(key,mode)=>{const b=btn(t(key),()=>switchMode(mode));b.className='petali-wallet-secondary';return b};
+  d.append(email.wrap);
+  if(authMode==='reset'){
+   d.append(btn(t('resetPassword'),()=>{if(email.input.reportValidity()){authEmail=email.input.value;void run(()=>resetPassword(email.input.value.trim().toLowerCase()),t('resetSent'))}}),secondary('signIn','signin'));
+  }else if(authMode==='register'){
+   const invite=field(t('inviteOptional'));invite.input.required=false;invite.input.maxLength=20;invite.input.dir='ltr';
+   const consent=el('label');consent.className='petali-wallet-consent';const check=el('input');check.type='checkbox';consent.append(check,el('span',t('consent')));
+   d.append(password.wrap,invite.wrap,consent,btn(t('register'),()=>{if(!check.checked){status.textContent=t('consent');return}if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(async()=>{const ok=await login(email.input.value.trim().toLowerCase(),password.input.value,invite.input.value.trim().toUpperCase(),true);authMode='signin';return ok},ok=>ok?null:t('verifyEmail'))}),secondary('signIn','signin'));
+  }else{
+   d.append(password.wrap,btn(t('signIn'),()=>{if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(()=>login(email.input.value.trim().toLowerCase(),password.input.value,'',false),ok=>ok?null:t('verifyEmail'))}),secondary('register','register'),secondary('resetPassword','reset'));
+  }
  }else if(dialogKind==='delete'){
   const pw=field(t('recentLogin'),'password');pw.input.autocomplete='current-password';
   d.append(pw.wrap,btn(t('delete'),()=>{if(!pw.input.reportValidity()||!w.confirm(t('delete')+'?'))return;void run(async()=>{await deleteAccount(pw.input.value);const cb=onDeleted;onDeleted=null;dialogKind='account';if(cb)cb()})}));
