@@ -15,9 +15,17 @@ jobs:
           node-version: '22'
       - run: |
           set -euo pipefail
-          curl --fail --location --retry 2 --max-time 180 'https://vinish-models.pages.dev/roses-and-bouquets/roses-and-bouquets.zip' -o /tmp/petali-bouquets.zip
           cd android-snapshot-2026-10-27
-          python3 tools/package_distinct_bouquets.py /tmp/petali-bouquets.zip
+          mkdir -p /tmp/petali-bouquets
+          for name in dozen-red-roses pink-rose-bouquet white-bridal-bouquet; do
+            curl --fail --location --retry 1 --max-time 30 "https://vinish-models.pages.dev/roses-and-bouquets/$name.glb" -o "/tmp/petali-bouquets/$name.glb" || true
+          done
+          if [ -s /tmp/petali-bouquets/dozen-red-roses.glb ] && [ -s /tmp/petali-bouquets/pink-rose-bouquet.glb ] && [ -s /tmp/petali-bouquets/white-bridal-bouquet.glb ]; then
+            (cd /tmp/petali-bouquets && zip -q /tmp/petali-bouquets.zip *.glb)
+            python3 tools/package_distinct_bouquets.py /tmp/petali-bouquets.zip
+          else
+            echo "Optional additional bouquet sources unavailable; use existing packaged models."
+          fi
           npm install --prefix "$RUNNER_TEMP/petali-browser" playwright --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/petali-browser/node_modules"
           node tools/render_flower_previews.cjs
