@@ -20,7 +20,7 @@ const RewardAds={
    await initAds();
    const info=await AdMob.requestConsentInfo();
    if(info.status===AdmobConsentStatus.REQUIRED&&info.isConsentFormAvailable)await AdMob.showConsentForm();
-   else if(String(info.privacyOptionsRequirementStatus).toUpperCase()==='REQUIRED'||String(info.privacyOptionsRequirementStatus)==='1'){if(typeof AdMob.showPrivacyOptionsForm!=='function')throw Error('Privacy form unavailable');await AdMob.showPrivacyOptionsForm();}
+   else if(String(info.privacyOptionsRequirementStatus).toUpperCase()==='REQUIRED'){if(typeof AdMob.showPrivacyOptionsForm!=='function')throw Error('Privacy form unavailable');await AdMob.showPrivacyOptionsForm();}
    else {const l=document.documentElement.lang;const basic={it:'Nessuna preferenza pubblicitaria richiesta.',en:'No ad privacy choices required.',es:'No se requieren preferencias de privacidad publicitaria.',pt:'Não são necessárias preferências de privacidade de anúncios.',fr:'Aucun réglage de confidentialité publicitaire requis.',de:'Keine Werbedatenschutzeinstellungen erforderlich.'};window.alert(window.PetaliExtendedLocales?.[l]?.adPrivacy||basic[l]||basic.en);}
  },
  async watch(){
