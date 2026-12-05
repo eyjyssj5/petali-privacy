@@ -3,7 +3,7 @@
 (function(w){
 'use strict';
 let catalogPromise;
-const catalog=()=>catalogPromise||(catalogPromise=fetch('15-fiori-3d/catalogo.json').then(r=>{if(!r.ok)throw Error('Missing 3D catalog');return r.json()}).catch(e=>{catalogPromise=null;throw e}));
+const catalog=()=>catalogPromise||(catalogPromise=fetch('15-fiori-3d/gifts/catalog.json').then(r=>{if(!r.ok)throw Error('Missing 3D catalog');return r.json()}).catch(e=>{catalogPromise=null;throw e}));
 async function open(id){
  let gl,prog,loc,current=null,model=null,center=[0,0,0],radius=1,yaw=-.26,pitch=.12,zoom=1,bloom=1,lost=false,closed=false;
  const canvas=document.createElement('canvas');
@@ -111,11 +111,11 @@ gl.bindVertexArray(null);}
 
  function close(){if(closed)return;closed=true;try{gl?.getExtension('WEBGL_lose_context')?.loseContext()}catch(_){}canvas.remove();model=null;gl=null}
  try{
- const key=id==='tulipano-rosso'?'tulipano':id==='garofano-rosso'?'garofano':id;
+ const key=id==='tulipano'?'tulipano-rosso':id==='garofano'?'garofano-rosso':id;
  current=(await catalog()).find(x=>x.id===key);
  if(!current||typeof current.file!=='string'||!/^models\/|^modelli\/|^\.\//.test(current.file)){if(!current||typeof current.file!=='string'||current.file.includes('..')||current.file.includes(':'))throw Error('Missing 3D flower')}
  init();const response=await fetch('15-fiori-3d/'+current.file);if(!response.ok)throw Error('Missing 3D model');model=await createModel(await response.arrayBuffer(),current);center=model.mid;radius=model.radius;model.bloomParts=bloomParts(model,current);
- return Object.freeze({frame(phase=1){if(closed||lost)throw Error('Renderer unavailable');bloom=Math.max(0,Math.min(1,phase));if(bloom<1&&!model.bloomParts.size)throw Error('No independent floral surfaces for bloom: '+current.id);yaw=-.26;pitch=.12;draw();return canvas},close});
+ return Object.freeze({frame(phase=1){if(closed||lost)throw Error('Renderer unavailable');bloom=Math.max(0,Math.min(1,phase));const opening=model.bloomParts.size>0;if(!opening){yaw=-.60+.34*bloom;zoom=1.12-.12*bloom;bloom=1;}else{yaw=-.26;zoom=1;}pitch=.12;draw();return canvas},close});
  }catch(e){close();throw e}
 }
 w.PetaliGiftRenderer=Object.freeze({open});
