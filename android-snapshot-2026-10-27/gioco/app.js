@@ -579,6 +579,8 @@
   // Acquisti Android/iOS: due diritti indipendenti, con verifica RevenueCat.
   const commerce = window.PetaliCommerce;
 
+  let requested2D=new URL(location.href).searchParams.get('fiore');
+  function openRequested2D(){if(!requested2D)return;const f=[...Fiori.FIORI,...(window.PetaliSpecialFlowers?.twoD?.()||[])].find(x=>x.id===requested2D);if(!f||!fioreSbloccato(f))return;requested2D=null;apriFiore(f)}
   async function configuraPagamenti() {
     try {
       await commerce.refresh();
@@ -586,6 +588,7 @@
     } catch (_) { acquistato = false; }
     costruisciGriglia();
     aggiornaAccesso3D();
+    openRequested2D();
   }
 
   function aggiornaAccesso3D() {
@@ -627,7 +630,7 @@
     aggiornaAccesso3D();
   });
 
-  window.addEventListener("petali-wallet-change",()=>{if(fioreCorrente&&!fioreSbloccato(fioreCorrente)){fioreCorrente=null;fioreAttuale=null;mostra("scelta")}costruisciGriglia();aggiornaAccesso3D();window.PetaliRewards.render()});
+  window.addEventListener("petali-wallet-change",()=>{if(fioreCorrente&&!fioreSbloccato(fioreCorrente)){fioreCorrente=null;fioreAttuale=null;mostra("scelta")}costruisciGriglia();aggiornaAccesso3D();window.PetaliRewards.render();openRequested2D()});
   $("btn-cancella").addEventListener("click", async () => {
     if (!confirm(t("confermaCancella"))) return;
     const resetLocal=()=>{localStorage.removeItem(CHIAVE_STATO);costruisciGriglia();mostra("benvenuto")};
