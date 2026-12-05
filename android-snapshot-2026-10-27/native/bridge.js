@@ -18,11 +18,11 @@ async function creditCall(method,options){
   // Read-only discovery can safely retry if the custom plugin header was not injected.
   // Never retry a purchase automatically: a charge may already be in progress.
   const unimplemented=/UNIMPLEMENTED|NOT_IMPLEMENTED|NOT IMPLEMENTED|NOT AVAILABLE|NOT_AVAILABLE/i.test(String(error?.code||'')+' '+String(error?.message||''));
-  if(method!=='products'||!unimplemented||typeof Capacitor.nativePromise!=='function')throw error;
+  if(!['products','walletEnvironment'].includes(method)||!unimplemented||typeof Capacitor.nativePromise!=='function')throw error;
   const result=await direct();directCreditBridge=true;return result;
  }
 }
-const CreditStore=creditProxy?{name:'PetaliCreditStore',products:options=>creditCall('products',options),unfinished:options=>creditCall('unfinished',options),purchase:options=>creditCall('purchase',options),finish:options=>creditCall('finish',options)}:null;
+const CreditStore=creditProxy?{name:'PetaliCreditStore',walletEnvironment:()=>creditCall('walletEnvironment',{}),products:options=>creditCall('products',options),unfinished:options=>creditCall('unfinished',options),purchase:options=>creditCall('purchase',options),finish:options=>creditCall('finish',options)}:null;
 const ShareGift=platform==='ios'?{async shareImage({gifBase64,pngBase64,text=''}){const gif=typeof gifBase64==='string',data=gif?gifBase64:pngBase64;if(!data||data.length>16000000)throw Error('Invalid image');const path='petali-regalo-'+Date.now()+(gif?'.gif':'.png');const {uri}=await Filesystem.writeFile({path,data,directory:Directory.Cache});if(!uri)throw Error('Missing local file');return Share.share({title:'PETALI',files:[uri],text,dialogTitle:'PETALI'})}}:AndroidShareGift;
 const ads=window.PetaliAdConfig||{};
 const adId=ads[platform];
