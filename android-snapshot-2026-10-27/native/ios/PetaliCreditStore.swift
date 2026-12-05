@@ -12,6 +12,36 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
         CAPPluginMethod(name: "unfinished", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "finish", returnType: CAPPluginReturnPromise)
     ]
+    private let pendingKey = "petali.credit.pending.v1"
+    private var updatesTask: Task<Void, Never>?
+    private func pending() -> [[String: String]] {
+        UserDefaults.standard.array(forKey: pendingKey) as? [[String: String]] ?? []
+    }
+    private func remember(_ tx: StoreKit.Transaction) {
+        guard tx.productType == .consumable, allowed(tx.productID),
+              let token = tx.appAccountToken, tx.revocationDate == nil else { return }
+        var entries = pending()
+        let id = String(tx.id)
+        if !entries.contains(where: { $0["transactionId"] == id }) {
+            entries.append(["transactionId": id, "id": tx.productID,
+                            "accountToken": token.uuidString.lowercased()])
+            UserDefaults.standard.set(entries, forKey: pendingKey)
+        }
+    }
+    private func forget(_ id: String, _ token: UUID) {
+        UserDefaults.standard.set(pending().filter {
+            !($0["transactionId"] == id && $0["accountToken"] == token.uuidString.lowercased())
+        }, forKey: pendingKey)
+    }
+    public override func load() {
+        updatesTask = Task { @MainActor [weak self] in
+            for await result in StoreKit.Transaction.updates {
+                guard !Task.isCancelled else { return }
+                if case .verified(let transaction) = result { self?.remember(transaction) }
+            }
+        }
+    }
+    deinit { updatesTask?.cancel() }
     private func allowed(_ id: String) -> Bool {
         id.hasPrefix("com.aivevia.petali.") &&
         id != "com.aivevia.petali.fiori2d" && id != "com.aivevia.petali.fiori3d"
@@ -46,6 +76,7 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
                               transaction.appAccountToken == token, transaction.revocationDate == nil
                         else { call.reject("INVALID_APPLE_TRANSACTION"); return }
                         // The server must acknowledge the credit before the app finishes this transaction.
+                        remember(transaction)
                         call.resolve(["status": "verified", "transactionId": String(transaction.id)])
                     case .unverified: call.reject("INVALID_APPLE_TRANSACTION")
                     }
@@ -66,9 +97,10 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
             for await verification in StoreKit.Transaction.unfinished {
                 if case .verified(let tx) = verification, tx.productType == .consumable,
                    ids.contains(tx.productID), tx.appAccountToken == token, tx.revocationDate == nil {
-                    result.append(["id": tx.productID, "transactionId": String(tx.id)])
+                    remember(tx)
                 }
             }
+            result = pending().filter { $0["accountToken"] == token.uuidString.lowercased() && ids.contains($0["id"] ?? "") }.map { ["id": $0["id"] ?? "", "transactionId": $0["transactionId"] ?? ""] }
             call.resolve(["transactions": result])
         }
     }
@@ -81,10 +113,12 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
                 if case .verified(let tx) = verification, tx.id == transactionId,
                    tx.productType == .consumable, allowed(tx.productID), tx.appAccountToken == token {
                     await tx.finish()
+                    forget(id, token)
                     call.resolve(["finished": true])
                     return
                 }
             }
+            forget(id, token)
             call.resolve(["finished": false])
         }
     }
