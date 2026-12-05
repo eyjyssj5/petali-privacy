@@ -7,6 +7,7 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
     public let identifier = "PetaliCreditStorePlugin"
     public let jsName = "PetaliCreditStore"
     public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "walletEnvironment", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "products", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "purchase", returnType: CAPPluginReturnPromise),
         CAPPluginMethod(name: "unfinished", returnType: CAPPluginReturnPromise),
@@ -45,6 +46,29 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
     private func allowed(_ id: String) -> Bool {
         id.hasPrefix("com.aivevia.petali.") &&
         id != "com.aivevia.petali.fiori2d" && id != "com.aivevia.petali.fiori3d"
+    }
+    @objc func walletEnvironment(_ call: CAPPluginCall) {
+        Task { @MainActor in
+            // TestFlight and App Review use a sandbox receipt. The server independently checks purchases.
+            if Bundle.main.appStoreReceiptURL?.lastPathComponent == "sandboxReceipt" {
+                call.resolve(["environment": "Sandbox"]); return
+            }
+            if #available(iOS 16.0, *) {
+                if let result = try? await AppTransaction.shared,
+                   case .verified(let transaction) = result {
+                    if transaction.environment == .sandbox || transaction.environment == .xcode {
+                        call.resolve(["environment": "Sandbox"]); return
+                    }
+                    if transaction.environment == .production {
+                        call.resolve(["environment": "Production"]); return
+                    }
+                }
+            }
+            if Bundle.main.appStoreReceiptURL?.lastPathComponent == "receipt" {
+                call.resolve(["environment": "Production"]); return
+            }
+            call.reject("CREDIT_ENVIRONMENT_UNKNOWN")
+        }
     }
     @objc func products(_ call: CAPPluginCall) {
         guard let ids = call.getArray("ids", String.self), !ids.isEmpty, ids.count <= 12,
