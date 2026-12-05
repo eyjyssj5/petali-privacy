@@ -4,11 +4,11 @@
 'use strict';
 let catalogPromise;
 const catalog=()=>catalogPromise||(catalogPromise=fetch('15-fiori-3d/gifts/catalog.json').then(r=>{if(!r.ok)throw Error('Missing 3D catalog');return r.json()}).catch(e=>{catalogPromise=null;throw e}));
-async function open(id){
+async function open(id,{size=420}={}){size=Math.max(128,Math.min(1024,Number(size)||420));
  let gl,prog,loc,current=null,model=null,center=[0,0,0],radius=1,yaw=-.26,pitch=.12,zoom=1,bloom=1,lost=false,closed=false;
  const canvas=document.createElement('canvas');
  canvas.setAttribute('aria-hidden','true');
- canvas.style.cssText='position:fixed;left:-10000px;top:0;width:420px;height:420px;pointer-events:none';
+ canvas.style.cssText='position:fixed;left:-10000px;top:0;width:'+size+'px;height:'+size+'px;pointer-events:none';
  document.body.append(canvas);
  const I=()=>new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]);
 function mul(a,b){const r=new Float32Array(16);for(let c=0;c<4;c++)for(let n=0;n<4;n++)for(let k=0;k<4;k++)r[c*4+n]+=a[k*4+n]*b[c*4+k];return r;}
