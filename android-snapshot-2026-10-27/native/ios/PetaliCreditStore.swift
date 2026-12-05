@@ -128,6 +128,8 @@ public class PetaliCreditStorePlugin: CAPPlugin, CAPBridgedPlugin {
 public class PetaliCreditViewController: CAPBridgeViewController {
     public override func capacitorDidLoad() {
         super.capacitorDidLoad()
-        bridge?.registerPluginInstance(PetaliCreditStorePlugin())
+        if bridge?.plugin(withName: "PetaliCreditStore") == nil {
+            bridge?.registerPluginInstance(PetaliCreditStorePlugin())
+        }
     }
 }
