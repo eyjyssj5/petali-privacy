@@ -1,7 +1,7 @@
 name: PETALI legendary staging checks
 on:
   push:
-    branches: [feature/petali-fiori-3d-20261205]
+    branches: [feature/petali-fiori-3d-20261205, feature/petali-ios-credit-store-20261205]
     paths: ['android-snapshot-2026-10-27/**','.github/workflows/petali-legendary-staging-check.yml']
 permissions:
   contents: read
