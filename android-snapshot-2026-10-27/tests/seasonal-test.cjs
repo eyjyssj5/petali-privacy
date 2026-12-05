@@ -40,3 +40,21 @@ test('syntax of modified files',()=>{
 
 test('all fifteen new 3D assets are the revised models with removable flower parts',()=>{cp.execFileSync('python3',[path.join(root,'tools/prepare_play_models.py')],{stdio:'inherit'});const report=JSON.parse(read('gioco/15-fiori-3d/gifts/play/report.json'));assert.equal(report.length,15);for(const r of report){assert.ok(r.groups>=5,r.id);assert.ok(fs.statSync(path.join(root,'gioco/15-fiori-3d/gifts/play',r.id+'.glb')).size>1000)}});
 test('three new 2D flowers have artwork, meaning and gift advice',()=>{const window={addEventListener(){}};vm.runInNewContext(read('gioco/special-flowers.js'),{window});const items=window.PetaliSpecialFlowers.twoD();assert.equal(items.length,3);for(const f of items){assert.ok(f.significato.it);assert.ok(window.PetaliSpecialFlowers.occasion(f.id,'it'));assert.ok(fs.existsSync(path.join(root,'gioco',f.immagine)))}});
+
+test('seasonal cards link to both 2D and 3D without bypassing release dates',()=>{
+ const nodes=[];
+ function el(tag){const n={tag,children:[],textContent:'',append(...c){this.children.push(...c)},replaceChildren(){this.children=[]},setAttribute(){}};nodes.push(n);return n}
+ const host=el('section');
+ const document={documentElement:{lang:'it'},createElement:el,getElementById:id=>id==='petali-special-flowers'?host:null,addEventListener(){}};
+ const wallet={isAuthenticated:()=>true,snapshot:()=>({flower_preview:true,legendary_streak:0,legendary_unlocked:0})};
+ for(const [pathname,prefix] of [['/gioco/index.html',''],['/gioco/15-fiori-3d/index.html','../']]){
+  nodes.length=0;const window={document,PetaliWallet:wallet,addEventListener(){}};
+  vm.runInNewContext(read('gioco/special-flowers.js'),{window,location:{pathname},Intl,Date,encodeURIComponent});
+  window.PetaliSpecialFlowers.render();
+  for(const id of ['magnolia','fiore-di-loto','narciso']){
+   assert.ok(nodes.some(n=>n.tag==='a'&&n.textContent==='Apri in 2D'&&n.href===prefix+'index.html?fiore='+id),id+' missing 2D link');
+   assert.ok(nodes.some(n=>n.tag==='a'&&n.textContent==='Apri in 3D'&&n.href.endsWith('index.html?fiore='+id)),id+' missing 3D link');
+  }
+ }
+ cp.execFileSync(process.execPath,['--check',path.join(root,'gioco/app.js')]);
+});
