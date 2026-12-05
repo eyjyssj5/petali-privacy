@@ -26,3 +26,26 @@ jobs:
           npx esbuild native/bridge.js --bundle --platform=browser --format=iife --outfile=/tmp/petali-native-bridge.js
           test -s /tmp/petali-native-bridge.js
           node --check /tmp/petali-native-bridge.js
+
+  verify-ios-credit-native:
+    if: github.ref_name == 'feature/petali-ios-credit-store-20261205'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compile StoreKit and Capacitor for iOS simulator (no signing or publication)
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd android-snapshot-2026-10-27
+          npm ci --no-audit --no-fund
+          npm install --save-exact @capacitor-community/admob@8.4.2 @capacitor/filesystem@8.1.2 @capacitor/share@8.0.1 --no-audit --no-fund
+          npm run build:bridge
+          npx cap add ios
+          npx cap sync ios
+          python3 native/install-ios-credit-store.py
+          grep -q 'registerPluginInstance(PetaliCreditStorePlugin())' ios/App/App/AppDelegate.swift
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
