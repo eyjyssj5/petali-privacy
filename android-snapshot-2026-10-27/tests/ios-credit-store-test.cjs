@@ -1,0 +1,70 @@
+const test=require('node:test');
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const os=require('node:os');
+const path=require('node:path');
+const cp=require('node:child_process');
+const root=path.join(__dirname,'..');
+const PRODUCT='com.aivevia.petali.test_credits_fixture';
+const products=[{id:PRODUCT,credits:100}]; // test fixture, never a production product/price
+const token='deadbeef-0000-4000-8000-0123456789ab';
+const cfg={products,environment:'Production'};
+const tx={transactionId:'1234',bundleId:'com.aivevia.petali',environment:'Production',type:'Consumable',appAccountToken:token,productId:PRODUCT,quantity:1};
+const server=()=>import('../backend/cloudflare/ios-credit-store.mjs');
+test('credit catalog excludes existing lifetime products and rejects invalid definitions',async()=>{
+ const {configuredProducts}=await server();
+ const read=items=>configuredProducts({APPLE_CREDIT_PRODUCTS_JSON:JSON.stringify(items)});
+ assert.deepEqual(read(products),products);
+ for(const items of [[],[{id:'com.aivevia.petali.fiori2d',credits:100}],[{id:'com.aivevia.petali.fiori3d',credits:100}],[{id:PRODUCT,credits:0}],[{id:PRODUCT,credits:1.2}],[{id:'other.app.credits',credits:100}],products.concat(products)])assert.deepEqual(read(items),[]);
+});
+test('Apple transactions bind to the account, bundle, environment, quantity and consumable product',async()=>{
+ const {validateTransaction}=await server();
+ assert.deepEqual(validateTransaction(tx,'1234',token,cfg),{productId:PRODUCT,credits:100});
+ for(const change of [{appAccountToken:'12345678-0000-4000-8000-0123456789ab'},{environment:'Sandbox'},{bundleId:'other.app'},{type:'Non-Consumable'},{productId:'com.aivevia.petali.fiori2d'},{revocationDate:1},{quantity:0},{quantity:999},{transactionId:'999'}])assert.throws(()=>validateTransaction({...tx,...change},'1234',token,cfg));
+ assert.equal(validateTransaction({...tx,quantity:2},'1234',token,cfg).credits,200);
+});
+test('server account token is stable, secret-bound and different for each wallet',async()=>{
+ const {accountToken}=await server(),env={APPLE_CREDIT_ACCOUNT_SECRET:'a'.repeat(48)};
+ const a=await accountToken(env,'firebase-uid-a'),b=await accountToken(env,'firebase-uid-b');
+ assert.match(a,/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+ assert.equal(a,await accountToken(env,'firebase-uid-a'));assert.notEqual(a,b);assert.notEqual(a,await accountToken({APPLE_CREDIT_ACCOUNT_SECRET:'b'.repeat(48)},'firebase-uid-a'));
+});
+test('SQLite credit ledger applies each transaction once and rejects cross-environment and missing wallets',()=>{
+ cp.execFileSync('python3',['-c',`import sqlite3,sys
+db=sqlite3.connect(':memory:')
+db.executescript("CREATE TABLE wallets(user_id TEXT PRIMARY KEY, personal_code TEXT UNIQUE, balance INTEGER); INSERT INTO wallets VALUES('u1','code1',10),('u2','code2',5);")
+db.executescript(open(sys.argv[1]).read())
+sql="INSERT INTO ios_credit_purchases(environment,transaction_id,wallet_code,product_id,credits) VALUES(?,?,?,?,?) ON CONFLICT(environment,transaction_id) DO NOTHING"
+def rejected(values):
+ try: db.execute(sql,values)
+ except sqlite3.IntegrityError: return
+ raise AssertionError('unexpected credit')
+rejected(('Production','before','code1','fixture',100))
+db.execute("INSERT INTO ios_credit_store_environment VALUES(1,'Production')")
+db.execute(sql,('Production','t1','code1','fixture',100))
+db.execute(sql,('Production','t1','code1','fixture',100))
+db.execute(sql,('Production','t1','code2','fixture',100))
+rejected(('Sandbox','t1','code1','fixture',100))
+rejected(('Production','t2','missing','fixture',100))
+assert db.execute('SELECT balance FROM wallets ORDER BY user_id').fetchall()==[(110,),(5,)]
+assert db.execute('SELECT COUNT(*) FROM ios_credit_purchases').fetchone()==(1,)
+`,path.join(root,'backend/cloudflare/ios-credit-store.sql')]);
+});
+test('iOS installer is idempotent and preserves the generated app delegate',()=>{
+ const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'petali-ios-plugin-'));
+ try{
+  fs.mkdirSync(path.join(tmp,'native/ios'),{recursive:true});fs.mkdirSync(path.join(tmp,'ios/App/App/Base.lproj'),{recursive:true});
+  for(const f of ['native/ios/PetaliCreditStore.swift','native/install-ios-credit-store.py'])fs.copyFileSync(path.join(root,f),path.join(tmp,f));
+  const delegate=path.join(tmp,'ios/App/App/AppDelegate.swift'),story=path.join(tmp,'ios/App/App/Base.lproj/Main.storyboard');
+  fs.writeFileSync(delegate,'import UIKit\n// existing delegate\n');fs.writeFileSync(story,'<document><viewController customClass="CAPBridgeViewController" customModule="Capacitor" id="x"/></document>'.replace('/>','> </viewController>'));
+  for(let i=0;i<2;i++)cp.execFileSync('python3',[path.join(tmp,'native/install-ios-credit-store.py')]);
+  const s=fs.readFileSync(delegate,'utf8'),x=fs.readFileSync(story,'utf8');
+  assert.equal(s.split('class PetaliCreditStorePlugin:').length-1,1);assert.ok(s.includes('// existing delegate'));
+  assert.ok(x.includes('customClass="PetaliCreditViewController"'));assert.ok(x.includes('customModule="App"'));
+ }finally{fs.rmSync(tmp,{recursive:true,force:true})}
+});
+test('credit shop JavaScript and backend syntax',()=>{
+ for(const f of ['gioco/wallet.js','native/bridge.js','backend/cloudflare/ios-credit-store.mjs','backend/cloudflare/worker-legendary.mjs'])cp.execFileSync(process.execPath,['--check',path.join(root,f)]);
+ const wallet=fs.readFileSync(path.join(root,'gioco/wallet.js'),'utf8');
+ assert.ok(wallet.includes('Compra crediti'));assert.ok(wallet.includes("native==='ios'"));assert.ok(wallet.indexOf("accept(result.wallet)")<wallet.indexOf("creditNative().finish"));
+});
