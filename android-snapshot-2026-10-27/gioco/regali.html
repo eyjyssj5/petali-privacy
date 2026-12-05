@@ -8,7 +8,7 @@
   <link rel="stylesheet" href="styles.css">
   <link rel="stylesheet" href="ios-safe-area.css">
   <link rel="stylesheet" href="regali.css">
-</head>
+<link rel="stylesheet" href="special-flowers.css"><style>.petali-bouquet-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:9px 0 16px}.petali-bouquet-grid .regalo-fiore{min-width:0;width:100%;margin:0}.petali-bouquet-grid .regalo-fiore-emoji{width:72px;height:72px;object-fit:contain}.petali-bouquet-grid strong{overflow-wrap:anywhere}</style></head>
 <body class="regali-body">
   <header class="regali-header">
     <a id="regalo-torna" class="regali-indietro" href="index.html">← Torna ai fiori</a>
@@ -22,6 +22,8 @@
           <select id="regalo-occasione"></select>
           <label id="regali-label-fiori">Fiori consigliati</label>
           <div id="regalo-fiori" role="group" aria-labelledby="regali-label-fiori"></div>
+          <label id="regali-label-bouquet">Bouquet pronti</label><div id="regalo-bouquet" role="group" aria-labelledby="regali-label-bouquet" class="petali-bouquet-grid"></div>
+          <section id="regalo-legendary-section" hidden><label id="regali-label-legendary">Fiore Leggendario</label><div id="regalo-legendary" role="group" aria-labelledby="regali-label-legendary" class="petali-bouquet-grid"></div></section>
           <section class="regalo-uso" aria-live="polite"><strong id="regalo-uso-etichetta">Quando regalarlo</strong><p id="regalo-uso-testo"></p></section>
           <label id="regali-label-a" for="regalo-a">A chi è dedicato?</label>
           <input id="regalo-a" type="text" maxlength="50" autocomplete="off" placeholder="Nome della persona">
@@ -49,7 +51,7 @@
           </div>
           <p id="regalo-stato" role="status" aria-live="polite"></p>
         </div>
-  </main>
+  <p class="petali-asset-credits">3D models: <a href="15-fiori-3d/gifts/CREDITS.txt">Credits &amp; licenses</a> · vinish.dev / CC BY 4.0 · Mint / CC0</p></main>
   <script src="locales/nl.js"></script>
   <script src="locales/pl.js"></script>
   <script src="locales/ru.js"></script>
@@ -69,7 +71,7 @@
   <script src="pagamenti-config.js"></script>
   <script src="ad-config.js"></script>
   <script src="native-bridge.js"></script>
-  <script src="paywall.js"></script>
+  <script src="wallet-config.js"></script><script src="wallet-i18n.js"></script><script src="wallet.js"></script><script src="paywall.js"></script><script src="special-flowers.js"></script>
   <script src="regali-catalogo.js"></script>
   <script src="usi-fiori.js"></script>
   <script src="gif-encoder.js"></script>
