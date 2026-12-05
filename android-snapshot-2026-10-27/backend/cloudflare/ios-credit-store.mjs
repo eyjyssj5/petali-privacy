@@ -65,14 +65,19 @@ export async function creditCatalog(env,user,wallet){
 export async function redeemAppleCredits(env,user,wallet,transactionId){
   const cfg=config(env);await requireLedger(env.DB);
   if(typeof transactionId!=='string'||!idPattern.test(transactionId)||!wallet?.code)fail(400,'INVALID_APPLE_TRANSACTION');
+  const db=env.DB;
+  const previous=await db.prepare("SELECT wallet_code,product_id,credits FROM ios_credit_purchases WHERE environment=? AND transaction_id=?").bind(cfg.environment,transactionId).first();
+  if(previous){
+    if(previous.wallet_code!==wallet.code)fail(409,'APPLE_TRANSACTION_CONFLICT');
+    return {ok:true,transactionId,credits:previous.credits};
+  }
   const token=await accountToken(env,user.localId);
   const purchase=validateTransaction(await readApple(env,cfg,transactionId),transactionId,token,cfg);
-  const db=env.DB;
   const [, prior]=await db.batch([
     db.prepare("INSERT INTO ios_credit_purchases(environment,transaction_id,wallet_code,product_id,credits) SELECT ?,?,?,?,? FROM wallets WHERE user_id=? AND personal_code=? ON CONFLICT(environment,transaction_id) DO NOTHING").bind(cfg.environment,transactionId,wallet.code,purchase.productId,purchase.credits,user.localId,wallet.code),
     db.prepare("SELECT wallet_code,product_id,credits FROM ios_credit_purchases WHERE environment=? AND transaction_id=?").bind(cfg.environment,transactionId)
   ]);
   const saved=prior.results?.[0];
-  if(!saved||saved.wallet_code!==wallet.code||saved.product_id!==purchase.productId||saved.credits!==purchase.credits)fail(409,'APPLE_TRANSACTION_CONFLICT');
-  return {ok:true,transactionId,credits:purchase.credits};
+  if(!saved||saved.wallet_code!==wallet.code||saved.product_id!==purchase.productId)fail(409,'APPLE_TRANSACTION_CONFLICT');
+  return {ok:true,transactionId,credits:saved.credits};
 }
