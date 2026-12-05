@@ -1,0 +1,301 @@
+[
+  {
+    "id": "rosa-rossa",
+    "width": 840,
+    "height": 840,
+    "count": 34414,
+    "bounds": [
+      231,
+      107,
+      645,
+      731
+    ],
+    "animated": true
+  },
+  {
+    "id": "girasole",
+    "width": 840,
+    "height": 840,
+    "count": 35795,
+    "bounds": [
+      264,
+      146,
+      598,
+      683
+    ],
+    "animated": true
+  },
+  {
+    "id": "orchidea",
+    "width": 840,
+    "height": 840,
+    "count": 35312,
+    "bounds": [
+      272,
+      125,
+      522,
+      682
+    ],
+    "animated": true
+  },
+  {
+    "id": "lavanda",
+    "width": 840,
+    "height": 840,
+    "count": 51715,
+    "bounds": [
+      238,
+      166,
+      617,
+      662
+    ],
+    "animated": true
+  },
+  {
+    "id": "papavero",
+    "width": 840,
+    "height": 840,
+    "count": 38696,
+    "bounds": [
+      250,
+      173,
+      583,
+      701
+    ],
+    "animated": true
+  },
+  {
+    "id": "iris",
+    "width": 840,
+    "height": 840,
+    "count": 39101,
+    "bounds": [
+      232,
+      138,
+      582,
+      690
+    ],
+    "animated": true
+  },
+  {
+    "id": "ortensia",
+    "width": 840,
+    "height": 840,
+    "count": 60858,
+    "bounds": [
+      240,
+      196,
+      574,
+      649
+    ],
+    "animated": true
+  },
+  {
+    "id": "peonia",
+    "width": 840,
+    "height": 840,
+    "count": 25081,
+    "bounds": [
+      273,
+      179,
+      621,
+      662
+    ],
+    "animated": true
+  },
+  {
+    "id": "dalia",
+    "width": 840,
+    "height": 840,
+    "count": 89766,
+    "bounds": [
+      266,
+      135,
+      566,
+      671
+    ],
+    "animated": true
+  },
+  {
+    "id": "ciliegio",
+    "width": 840,
+    "height": 840,
+    "count": 30072,
+    "bounds": [
+      127,
+      283,
+      682,
+      577
+    ],
+    "animated": true
+  },
+  {
+    "id": "ibisco",
+    "width": 840,
+    "height": 840,
+    "count": 54272,
+    "bounds": [
+      272,
+      165,
+      553,
+      668
+    ],
+    "animated": true
+  },
+  {
+    "id": "fiore-di-loto",
+    "width": 840,
+    "height": 840,
+    "count": 60954,
+    "bounds": [
+      184,
+      318,
+      630,
+      544
+    ],
+    "animated": true
+  },
+  {
+    "id": "narciso",
+    "width": 840,
+    "height": 840,
+    "count": 53322,
+    "bounds": [
+      273,
+      114,
+      535,
+      690
+    ],
+    "animated": true
+  },
+  {
+    "id": "bouquet-misto",
+    "width": 840,
+    "height": 840,
+    "count": 94086,
+    "bounds": [
+      251,
+      163,
+      591,
+      668
+    ],
+    "animated": true
+  },
+  {
+    "id": "rosa-gialla",
+    "width": 840,
+    "height": 840,
+    "count": 34414,
+    "bounds": [
+      231,
+      107,
+      645,
+      731
+    ],
+    "animated": true
+  },
+  {
+    "id": "tulipano-rosso",
+    "width": 840,
+    "height": 840,
+    "count": 19776,
+    "bounds": [
+      279,
+      104,
+      552,
+      706
+    ],
+    "animated": true
+  },
+  {
+    "id": "garofano-rosso",
+    "width": 840,
+    "height": 840,
+    "count": 40379,
+    "bounds": [
+      297,
+      113,
+      541,
+      705
+    ],
+    "animated": true
+  },
+  {
+    "id": "viola",
+    "width": 840,
+    "height": 840,
+    "count": 111333,
+    "bounds": [
+      233,
+      139,
+      593,
+      663
+    ],
+    "animated": true
+  },
+  {
+    "id": "magnolia",
+    "width": 840,
+    "height": 840,
+    "count": 101857,
+    "bounds": [
+      217,
+      153,
+      619,
+      643
+    ],
+    "animated": true
+  },
+  {
+    "id": "middlemist-red",
+    "width": 840,
+    "height": 840,
+    "count": 102360,
+    "bounds": [
+      218,
+      157,
+      592,
+      638
+    ],
+    "animated": true
+  },
+  {
+    "id": "bouquet-romantico",
+    "width": 840,
+    "height": 840,
+    "count": 98227,
+    "bounds": [
+      245,
+      158,
+      593,
+      670
+    ],
+    "animated": true
+  },
+  {
+    "id": "bouquet-compleanno",
+    "width": 840,
+    "height": 840,
+    "count": 91278,
+    "bounds": [
+      234,
+      181,
+      597,
+      653
+    ],
+    "animated": true
+  },
+  {
+    "id": "bouquet-eleganza",
+    "width": 840,
+    "height": 840,
+    "count": 77377,
+    "bounds": [
+      239,
+      178,
+      599,
+      653
+    ],
+    "animated": true
+  }
+]

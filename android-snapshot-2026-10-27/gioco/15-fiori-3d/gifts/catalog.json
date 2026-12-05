@@ -184,26 +184,26 @@
     "file": "gifts/bouquet-romantico.glb",
     "metodo": "petals",
     "license": "CC-BY-4.0",
-    "source": "https://vinish.dev/free-3d-models/flowers",
-    "notes": "vinish.dev; floral colourway modified",
-    "sha256": "c431533f930b4ae91ebfa88c9f95af9813df31994dcca9f7f182841c5d52bc5e"
+    "source": "https://vinish.dev/free-3d-models/roses-and-bouquets",
+    "notes": "vinish.dev; dozen-red-roses",
+    "sha256": "9a640380e5e1f21cc459bd3853b6855e96ded6993376310271ab79cb68a6b990"
   },
   {
     "id": "bouquet-compleanno",
     "file": "gifts/bouquet-compleanno.glb",
     "metodo": "petals",
     "license": "CC-BY-4.0",
-    "source": "https://vinish.dev/free-3d-models/flowers",
-    "notes": "vinish.dev; floral colourway modified",
-    "sha256": "272eff6ad39a1b179d27001a078ee257dcbafaab1f171b430d38acf2dacf9e0c"
+    "source": "https://vinish.dev/free-3d-models/roses-and-bouquets",
+    "notes": "vinish.dev; pink-rose-bouquet",
+    "sha256": "8933346a3bfd47355335a6c864070f70e57ab74c031e8ff377bc88d99d4b963e"
   },
   {
     "id": "bouquet-eleganza",
     "file": "gifts/bouquet-eleganza.glb",
     "metodo": "petals",
     "license": "CC-BY-4.0",
-    "source": "https://vinish.dev/free-3d-models/flowers",
-    "notes": "vinish.dev; floral colourway modified",
-    "sha256": "9c4aa239a09a6062502e933afe32a4a533daeeff71028f6f99d39ee04e43fbe5"
+    "source": "https://vinish.dev/free-3d-models/roses-and-bouquets",
+    "notes": "vinish.dev; white-bridal-bouquet",
+    "sha256": "afacb0e0f64fdefc895512b8786991023c2c8ccee5221167b2e5d8d1d0833ab5"
   }
 ]
