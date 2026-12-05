@@ -35,14 +35,14 @@
   function storeEnabled() {
     if (testScope === 'live') return true;
     if (!testScope || testScope.endsWith(':pending')) return false;
-    try { return explicitStore || window.localStorage?.getItem(TEST_STORE_KEY + ':' + testScope) === '1'; }
+    try { return explicitStore || (window.localStorage || window.sessionStorage)?.getItem(TEST_STORE_KEY + ':' + testScope) === '1'; }
     catch (_) { return explicitStore; }
   }
   function enableStore() {
     if (testScope === 'live') return;
     if (!testScope || testScope.endsWith(':pending')) throw Error('Account not ready');
     explicitStore = true;
-    try { window.localStorage?.setItem(TEST_STORE_KEY + ':' + testScope, '1'); } catch (_) {}
+    try { (window.localStorage || window.sessionStorage)?.setItem(TEST_STORE_KEY + ':' + testScope, '1'); } catch (_) {}
   }
   async function syncScope() {
     const next = await currentScope(); changeScope(next); return scopeEpoch;
