@@ -89,3 +89,18 @@ test('Sandbox routing never uses the production wallet or accepts the wrong data
  assert.deepEqual(validateTransaction({...tx,environment:'Sandbox'},'1234',token,{...cfg,environment:'Sandbox'}),{productId:PRODUCT,credits:100});
  assert.throws(()=>validateTransaction(tx,'1234',token,{...cfg,environment:'Sandbox'}));
 });
+
+test('StoreKit read fallback stays on fixed same-environment Apple hosts and rejects authentication errors',async()=>{
+ const {fetchAppleTransaction}=await server();
+ for(const environment of ['Sandbox','Production']){
+  const urls=[],prefix=environment==='Sandbox'?'api.storekit-sandbox':'api.storekit';
+  const response=await fetchAppleTransaction(environment,'1234','fixture',async(url,options)=>{
+   urls.push(url);assert.equal(options.redirect,'manual');assert.equal(options.headers.Authorization,'Bearer fixture');
+   if(urls.length===1)throw new TypeError('network fixture');
+   return new Response('{}',{status:200});
+  });
+  assert.equal(response.status,200);assert.deepEqual(urls,['https://'+prefix+'.apple.com/inApps/v1/transactions/1234','https://'+prefix+'.itunes.apple.com/inApps/v1/transactions/1234']);
+ }
+ let count=0;await assert.rejects(fetchAppleTransaction('Sandbox','1234','fixture',async()=>{count++;return new Response('{}',{status:401})}));assert.equal(count,1);
+ let n=0;await fetchAppleTransaction('Sandbox','1234','fixture',async()=>++n===1?new Response(null,{status:307,headers:{Location:'https://untrusted.invalid/'}}):new Response('{}',{status:200}));assert.equal(n,2);
+});
