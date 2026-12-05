@@ -78,6 +78,17 @@
     d.append(title,balance,progress,bar,desc,close);doc.body.append(d);
     d.addEventListener("close",()=>d.remove(),{once:true});d.showModal();
   }
+  // Give users a specific, localized explanation rather than a generic operation failure.
+  const adMessages={
+   it:['Il consenso pubblicitario non è disponibile. Apri le preferenze pubblicitarie e riprova.','Nessun video disponibile al momento. Riprova più tardi.','Nessuna preferenza pubblicitaria richiesta.','Il modulo delle preferenze pubblicitarie non è disponibile al momento.','Pubblicità occupata. Riprova tra poco.','Impossibile caricare le preferenze pubblicitarie. Riprova.'],
+   en:['Ad consent is unavailable. Open ad privacy choices and try again.','No video available right now. Try again later.','No ad privacy choices required.','Ad privacy form is currently unavailable.','An ad is in progress. Try again shortly.','Unable to load ad privacy choices. Try again.'],
+   es:['El consentimiento publicitario no está disponible. Abre las preferencias y vuelve a intentarlo.','No hay vídeos disponibles ahora. Inténtalo más tarde.','No se requieren preferencias de privacidad publicitaria.','El formulario de privacidad no está disponible.','Hay un anuncio en curso. Inténtalo más tarde.','No se pudieron cargar las preferencias publicitarias.'],
+   pt:['Consentimento publicitário indisponível. Abre as preferências e tenta novamente.','Não há vídeos disponíveis. Tenta mais tarde.','Não são necessárias preferências publicitárias.','Formulário de privacidade indisponível.','Anúncio em curso. Tenta novamente.','Não foi possível carregar as preferências publicitárias.'],
+   fr:['Consentement publicitaire indisponible. Ouvrez les préférences et réessayez.','Aucune vidéo disponible. Réessayez plus tard.','Aucun réglage de confidentialité publicitaire requis.','Formulaire de confidentialité indisponible.','Annonce en cours. Réessayez.','Impossible de charger les préférences publicitaires.'],
+   de:['Werbeeinwilligung nicht verfügbar. Öffne den Werbedatenschutz und versuche es erneut.','Kein Video verfügbar. Versuche es später.','Keine Werbedatenschutzeinstellungen erforderlich.','Datenschutzformular nicht verfügbar.','Anzeige läuft. Versuche es später.','Werbedatenschutzeinstellungen konnten nicht geladen werden.']
+  };
+  function adMessage(e,privacy=false){const m=adMessages[lang()]||adMessages.en;const code=e?.code;const safe=typeof code==='string'&&/^[A-Za-z0-9_.-]{1,60}$/.test(code)&&code!=='SDK_ERROR'?' ('+code+')':'';if(privacy)return m[5]+safe;if(e?.stage==='CONSENT'||String(e?.stage||'').startsWith('CONSENT_'))return m[0]+safe;if(e?.stage==='AD_LOAD')return m[1]+safe;return t(7)+safe}
+  function privacyMessage(result){const m=adMessages[lang()]||adMessages.en;return result?.status==='not_required'?m[2]:result?.status==='busy'?m[4]:result?.status==='form_unavailable'||result?.status==='unavailable'?m[3]:''}
   function render(){
     const doc=w.document;
     if(!doc)return;
@@ -88,7 +99,7 @@
     const loyalty=doc.getElementById('petali-daily-login');
     if(loyalty){loyalty.textContent=l[0]+" · "+(visibleState()?.streak??"…")+"/10";loyalty.onclick=showLoyalty;}
     const privacy=doc.getElementById('petali-ad-privacy');
-    if(privacy){privacy.textContent=t(9);privacy.hidden=!w.PetaliNative?.RewardAds?.available?.();privacy.onclick=async()=>{try{await w.PetaliNative.RewardAds.privacy()}catch(_){w.alert(t(14))}}}
+    if(privacy){privacy.textContent=t(9);privacy.hidden=!w.PetaliNative?.RewardAds?.available?.();privacy.onclick=async()=>{try{const result=await w.PetaliNative.RewardAds.privacy();const message=privacyMessage(result);if(message)w.alert(message)}catch(e){w.alert(adMessage(e,true))}}}
     const privacyMenu=doc.getElementById('petali-privacy-menu');
     if(privacyMenu){privacyMenu.hidden=false;const toggle=doc.getElementById('petali-privacy-menu-toggle');if(toggle)toggle.setAttribute('aria-label',l[0]+' / '+t(9))}
     const test=doc.getElementById('petali-test-ad');if(test){test.textContent=t(15);test.hidden=w.PetaliAdConfig?.test!==true}
@@ -112,11 +123,11 @@
     panel.append(heading,desc,status);
     let balance=0;try{balance=visibleState()?.balance??0}catch(_){}
     status.textContent=t(0)+': '+balance;
-    button(t(2),async()=>{lock(true);status.textContent=t(12);try{if(await watch(kind,id)){done();return}status.textContent=t(7)}catch(_){status.textContent=t(7)}finally{lock(false)}});
+    button(t(2),async()=>{lock(true);status.textContent=t(12);try{if(await watch(kind,id)){done();return}status.textContent=t(7)}catch(e){status.textContent=adMessage(e)}finally{lock(false)}});
     button(t(3),async()=>{lock(true);try{if(await useCredits(kind,id)){done();return}status.textContent=t(8)}catch(_){status.textContent=t(14)}finally{lock(false)}});
     button(t(5),async()=>{lock(true);try{await onPurchase();if(w.PetaliCommerce?.has(kind)){done();return}status.textContent=t(14)}catch(_){status.textContent=t(14)}finally{lock(false)}});
     button(t(6),close);
     overlay.append(panel);doc.body.append(overlay);buttons[0].focus();
   }
-  w.PetaliRewards=Object.freeze({state,isUnlocked,useCredits,watch,showOffer,render,label:t});
+  w.PetaliRewards=Object.freeze({state,isUnlocked,useCredits,watch,showOffer,render,adMessage,label:t});
 })(window);
