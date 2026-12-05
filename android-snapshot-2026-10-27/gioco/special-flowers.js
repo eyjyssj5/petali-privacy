@@ -25,18 +25,18 @@ function progress(){return state(w.PetaliWallet?.snapshot?.())}
 function render(){
  const t=translations[doc.documentElement.lang]||translations.en;
  const host=doc.getElementById('petali-special-flowers');if(!host)return;
- const s=progress(),logged=w.PetaliWallet?.isAuthenticated?.()===true;
+ const s=progress(),logged=w.PetaliWallet?.isAuthenticated?.()===true;const in3d=location.pathname.includes('/15-fiori-3d/');const assetBase=in3d?'gifts/previews/':'15-fiori-3d/gifts/previews/';
  host.replaceChildren();
  const el=(tag,txt,cls)=>{const a=doc.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a};
  const h=el('h2',t[0]);host.append(h);
  const grid=el('div','','petali-special-grid');
- for(let i=1;i<=3;i++){const c=el('article','','petali-special-card');const img=el('span',['','❀','✿','❁'][i],'petali-special-silhouette');img.setAttribute('aria-hidden','true');c.append(img,el('strong',t[i]),el('small','🔒 '+t[0]));grid.append(c)}
+ for(let i=1;i<=3;i++){const c=el('article','','petali-special-card');const img=el('img','','petali-special-silhouette');img.src=assetBase+['','magnolia','fiore-di-loto','narciso'][i]+'.png';img.alt='';c.append(img,el('strong',t[i]),el('small','🔒 '+t[0]));grid.append(c)}
  host.append(grid);
  const rare=el('article','','petali-legendary-card');
- rare.append(el('small',t[4]),el('h3',"Middlemist’s Red"),el('p',t[5]));
+ const photo=el('img','','petali-legendary-preview');photo.src=assetBase+'middlemist-red.png';photo.alt='Middlemist’s Red';rare.append(el('small',t[4]),el('h3',"Middlemist’s Red"),photo,el('p',t[5]));
  const bar=el('progress');bar.max=100;bar.value=s?.count||0;bar.setAttribute('aria-label',t[6]);rare.append(bar,el('strong',s?s.count+'/100 '+t[6]:logged?t[10]:'0/100 '+t[6]),el('small',t[7]));
  if(!logged&&w.PetaliWallet?.enabled){const b=el('button',t[8]);b.type='button';b.onclick=()=>w.PetaliWallet.open('account');rare.append(b)}
- if(s?.unlocked){rare.append(el('strong','✓ '+t[9]))}
+ if(s?.unlocked){rare.append(el('strong','✓ '+t[9]));const play=el('a',({it:'Apri in 3D',es:'Abrir en 3D',fr:'Ouvrir en 3D',de:'In 3D öffnen',pt:'Abrir em 3D'})[doc.documentElement.lang]||'Open in 3D');play.href=(in3d?'index.html':'15-fiori-3d/index.html')+'?fiore=middlemist-red';if(in3d)play.onclick=e=>{e.preventDefault();w.dispatchEvent(new Event('petali-select-legendary'))};rare.append(play);const gift=el('a',({it:'Regala il Fiore Leggendario',es:'Regala la flor legendaria',fr:'Offrir la fleur légendaire',de:'Legendäre Blume verschenken',pt:'Oferecer a flor lendária'})[doc.documentElement.lang]||'Send the Legendary Flower');gift.href=(in3d?'../':'')+'regali.html?fiore=middlemist-red';rare.append(gift)}
  host.append(rare);
 }
 w.PetaliSpecialFlowers=Object.freeze({progress,isUnlocked:()=>progress()?.unlocked===true,render});
