@@ -2,6 +2,9 @@ const PROJECT = 'petali-fiori';
 const CODE = /^PET-[0-9A-F]{16}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const FLOWERS = new Set('rosa-rossa rosa-gialla girasole tulipano-rosso orchidea lavanda papavero iris garofano-rosso viola ortensia peonia dalia ciliegio ibisco'.split(' '));
+const PREVIEW_HASHES=new Set(['ddc1c728b6cbb10b5bbaa96c2674ae7974b04c79850a6745e4fe20c738fd93c4','a58c6cb965bcd2c667ea8ed4f8635d8e0b3d1ca7edadf93111d1592167299895']);
+const RELEASES=Object.freeze({'magnolia':'2027-01-28','fiore-di-loto':'2027-02-28','narciso':'2027-05-01'});
+async function canPreview(user){if(user.emailVerified!==true||typeof user.email!=='string')return false;const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(user.email.trim().toLowerCase()))),v=>v.toString(16).padStart(2,'0')).join('');return PREVIEW_HASHES.has(hash)}
 const headers = {'Access-Control-Allow-Origin':'*','Access-Control-Allow-Methods':'GET,POST,OPTIONS','Access-Control-Allow-Headers':'Authorization,Content-Type','Cache-Control':'no-store'};
 const json = (body,status=200) => Response.json(body,{status,headers});
 class Failure extends Error {constructor(status,code){super(code);this.status=status;}}
@@ -61,9 +64,9 @@ async function send(db,u,b){
   if(!p)fail(400,'INVALID_RECIPIENT');if(p.recipient!==t.user_id||p.amount!==amount)fail(409,'REQUEST_CONFLICT');
   return summary(db,u);
 }
-async function unlock(db,u,b){
+async function unlock(db,u,b,preview){
   const mode=b.p_mode,flower=b.p_flower_id==='tulipano'?'tulipano-rosso':b.p_flower_id==='garofano'?'garofano-rosso':b.p_flower_id;
-  if(!['2d','3d'].includes(mode)||!FLOWERS.has(flower))fail(400,'INVALID_FLOWER');
+  if(!['2d','3d'].includes(mode)||!(FLOWERS.has(flower)||(Object.hasOwn(RELEASES,flower)&&(preview||new Date().toISOString().slice(0,10)>=RELEASES[flower]))))fail(400,'INVALID_FLOWER');
   const now=new Date(),end=new Date(now.getTime()+86400000).toISOString();
   await q(db,`INSERT INTO unlocks(user_id,mode,flower_id,expires_at) SELECT ?,?,?,? WHERE EXISTS(SELECT 1 FROM wallets WHERE user_id=?) ON CONFLICT(user_id,mode,flower_id) DO UPDATE SET expires_at=excluded.expires_at WHERE unlocks.expires_at<=?`,u,mode,flower,end,u,now.toISOString()).run();
   return summary(db,u);
@@ -96,8 +99,7 @@ export default {async fetch(request,env){
     const user=await actor(request,env);let b;try{const raw=await request.text();if(raw.length>4096)fail(413,'INVALID');b=JSON.parse(raw||'{}')}catch(e){if(e instanceof Failure)throw e;fail(400,'INVALID')}
     if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'INVALID');
     if(path.endsWith('/petali_delete_account'))return json(await deleteAccount(env.DB,user,env));
-    if(path.endsWith('/petali_checkin'))return json(await checkin(env.DB,user,b));
-    if(path.endsWith('/petali_send_credits'))return json(await send(env.DB,user.localId,b));
-    return json(await unlock(env.DB,user.localId,b));
+    const preview=await canPreview(user);const state=path.endsWith('/petali_checkin')?await checkin(env.DB,user,b):path.endsWith('/petali_send_credits')?await send(env.DB,user.localId,b):await unlock(env.DB,user.localId,b,preview);
+    return json({...state,flower_preview:preview});
   }catch(e){if(e instanceof Failure)return json({code:e.message,message:e.message},e.status);if(String(e?.message).includes('INSUFFICIENT_CREDITS'))return json({code:'INSUFFICIENT_CREDITS',message:'INSUFFICIENT_CREDITS'},400);return json({code:'UNAVAILABLE',message:'UNAVAILABLE'},503)}
 }};
