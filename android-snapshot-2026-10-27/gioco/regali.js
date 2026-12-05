@@ -14,6 +14,32 @@
     de: { title:"🎁 Blume verschenken", intro:"Wähle einen Anlass, schreibe eine Widmung und teile eine digitale Blumenkarte.", occasion:"Zu welchem Anlass?", choose:"Empfohlene Blumen", free:"Kostenlos", premium:"Premium 2D", to:"Für wen?", from:"Von wem?", message:"Deine Widmung", toPlaceholder:"Name der Person", fromPlaceholder:"Dein Name", preview:"Geschenkvorschau", share:"Blume verschenken", unlock:"Premium-2D-Blumen freischalten", locked:"Für diese Blume muss das 2D-Paket freigeschaltet werden. Kostenlose Blumen bleiben verfügbar.", ready:"Deine Karte ist fertig und kann geteilt werden!", copy:"Widmung kopieren", copied:"Widmung kopiert.", fallback:"Karte heruntergeladen. Teile sie über Fotos oder Dateien.", failed:"Teilen nicht verfügbar.", fromLabel:"Von", toLabel:"Für", gift:"Eine digitale Blume von PETALI", cancel:"Teilen abgebrochen." }
   };
   const flowers = new Map(window.Fiori.FIORI.map((f) => [f.id, f]));
+  const LEGEND='middlemist-red';
+  const legendaryUnlocked=()=>window.PetaliSpecialFlowers?.isUnlocked()===true;
+  const bouquetLabels={
+    it:['Bouquet pronti','Romantico','Compleanno','Eleganza bianca','Misto primavera','Fiore Leggendario'],
+    en:['Ready-made bouquets','Romantic','Birthday','White elegance','Spring mix','Legendary Flower'],
+    es:['Ramos preparados','Romántico','Cumpleaños','Elegancia blanca','Primavera','Flor legendaria'],
+    pt:['Buquês prontos','Romântico','Aniversário','Elegância branca','Primavera','Flor lendária'],
+    fr:['Bouquets préparés','Romantique','Anniversaire','Élégance blanche','Printemps','Fleur légendaire'],
+    de:['Fertige Sträuße','Romantik','Geburtstag','Weiße Eleganz','Frühling','Legendäre Blume'],
+    nl:['Kant-en-klare boeketten','Romantisch','Verjaardag','Witte elegantie','Lentemix','Legendarische bloem'],
+    pl:['Gotowe bukiety','Romantyczny','Urodzinowy','Biała elegancja','Wiosenny','Legendarny kwiat'],
+    ru:['Готовые букеты','Романтический','День рождения','Белая элегантность','Весенний','Легендарный цветок'],
+    tr:['Hazır buketler','Romantik','Doğum günü','Beyaz zarafet','Bahar','Efsanevi çiçek'],
+    ar:['باقات جاهزة','رومانسية','عيد ميلاد','أناقة بيضاء','ربيع','الزهرة الأسطورية'],
+    zh:['精选花束','浪漫','生日','白色优雅','春日','传奇之花'],
+    hi:['तैयार गुलदस्ते','रोमांटिक','जन्मदिन','सफेद सुंदरता','वसंत','पौराणिक फूल'],
+    ja:['完成ブーケ','ロマンチック','誕生日','白いエレガンス','春のミックス','伝説の花'],
+    ko:['완성된 꽃다발','로맨틱','생일','화이트 엘레강스','봄의 꽃다발','전설의 꽃'],
+    uk:['Готові букети','Романтичний','День народження','Біла елегантність','Весняний','Легендарна квітка']
+  };
+  const BOUQUETS=['bouquet-romantico','bouquet-compleanno','bouquet-eleganza','bouquet-misto'];
+  BOUQUETS.forEach((id,i)=>flowers.set(id,{id,nome:Object.fromEntries(Object.entries(bouquetLabels).map(([l,row])=>[l,row[i+1]]))}));
+  flowers.set(LEGEND,{id:LEGEND,nome:{it:"Middlemist’s Red",en:"Middlemist’s Red"}});
+  const bouquetText=()=>bouquetLabels[lang]||bouquetLabels.en;
+  let pendingLegend=new URLSearchParams(location.search).get('fiore')===LEGEND;
+  
   const icons = { "rosa-rossa":"🌹", "rosa-gialla":"🌹", "girasole":"🌻", "tulipano-rosso":"🌷", "orchidea":"🌸", "lavanda":"🪻", "papavero":"🌺", "iris":"🪻", "garofano-rosso":"🌺", "viola":"🌺", "ortensia":"💠", "peonia":"🌺", "dalia":"🌼", "ciliegio":"🌸", "ibisco":"🌺" };
   const animationLabels = {
     it:["Sfondo","Rosa","Avorio","Notte","Crea GIF animata","Guarda un video per creare la GIF","Condividi GIF","GIF pronta, tocca per condividerla.","Video non disponibile o non completato.","Preparazione GIF…","Crea un biglietto"],
@@ -25,21 +51,17 @@
   };
   for(const [lang,p] of Object.entries(window.PetaliExtendedLocales||{})){TR[lang]=p.gift;animationLabels[lang]=p.animation}
   const photos=new Map();
-  function flowerSrc(id){return ['rosa-rossa','rosa-gialla'].includes(id)?'15-fiori-3d/miniature/'+id+'.png':'img/anteprime/'+id+'.svg'}
+  function flowerSrc(id){if(!flowers.has(id))throw Error('Unknown gift');return '15-fiori-3d/gifts/previews/'+id+'.png'}
   function loadImage(src){return new Promise((resolve,reject)=>{const img=new Image();img.onload=()=>resolve(img);img.onerror=()=>reject(Error("Flower image unavailable"));img.src=src})}
   function flowerImage(id){
     if(!photos.has(id))photos.set(id,(async()=>{
-      if(!['rosa-rossa','rosa-gialla'].includes(id)){
-        let renderer;
-        try{renderer=await window.PetaliGiftRenderer.open(id);const url=renderer.frame(1).toDataURL('image/png');return await loadImage(url)}catch(e){console.warn("[PETALI] botanical preview fallback",e?.message)}finally{renderer?.close()}
-      }
-      return loadImage(flowerSrc(id))
+      try{return await loadImage(flowerSrc(id))}catch(e){let renderer;try{renderer=await window.PetaliGiftRenderer.open(id);return await loadImage(renderer.frame(1).toDataURL('image/png'))}finally{renderer?.close()}}
     })().catch(e=>{photos.delete(id);throw e}));
     return photos.get(id)
   }
   let preparedGif=null, gifBusy=false;
   const hasPremium=()=>window.PetaliCommerce?.has?.("2d")===true||window.PetaliCommerce?.has?.("3d")===true;
-  function refreshGif(){const l=animationLabels[lang]||animationLabels.en;$("regalo-gif").textContent=hasPremium()?l[4]:l[5];$("regalo-gif-invia").textContent=l[6];$("regalo-gif-invia").hidden=!preparedGif}
+  function refreshGif(){const l=animationLabels[lang]||animationLabels.en;$("regalo-gif").textContent=hasPremium()||(chosenFlower===LEGEND&&legendaryUnlocked())?l[4]:l[5];$("regalo-gif").disabled=chosenFlower===LEGEND&&!legendaryUnlocked();$("regalo-gif-invia").textContent=l[6];$("regalo-gif-invia").hidden=!preparedGif}
   function invalidateGif(){preparedGif=null;refreshGif()}
   let lang = "it";
   let chosenFlower = data.free2d[0];
@@ -50,8 +72,8 @@
   const t = (k) => TR[lang][k] || TR.it[k] || k;
   const occasion = () => data.occasions.find((o) => o.id === $("regalo-occasione").value) || data.occasions[0];
   const nameOf = (f) => f?.nome?.[lang] || f?.nome?.en || f?.nome?.it || "";
-  const premium = (id) => !data.free2d.includes(id);
-  const unlocked = (id) => !premium(id) || window.PetaliCommerce?.has?.("2d") === true;
+  const premium = (id) => id!==LEGEND&&!data.free2d.includes(id);
+  const unlocked = (id) => id===LEGEND?legendaryUnlocked():!premium(id)||window.PetaliCommerce?.has?.("2d")===true;
   const safeText = (id) => ($(id)?.value || "").trim().slice(0,350);
   const message = () => safeText("regalo-messaggio") || occasion().message[lang] || occasion().message.it;
   const paintStatus = (value) => { $("regalo-stato").textContent = value || ""; };
@@ -72,38 +94,36 @@
     refreshGif();
     $("regalo-preview-nome").textContent = nameOf(f);
     $("regalo-uso-etichetta").textContent = window.PetaliUsiFiori.label(lang);
-    $("regalo-uso-testo").textContent = window.PetaliUsiFiori.get(f.id, lang);
+    $("regalo-uso-testo").textContent = f.id===LEGEND?bouquetText()[5]:BOUQUETS.includes(f.id)?occasion().message[lang]||occasion().message.it:window.PetaliUsiFiori.get(f.id, lang);
     $("regalo-preview-occasione").textContent = occasion().name[lang];
     $("regalo-preview-dedica").textContent = message();
     $("regalo-preview-destinatario").textContent = safeText("regalo-a") || "";
     $("regalo-preview-mittente").textContent = safeText("regalo-da") || "";
-    $("regalo-sblocca").hidden = unlocked(chosenFlower);
+    $("regalo-sblocca").hidden = chosenFlower===LEGEND||unlocked(chosenFlower);
     $("regalo-condividi").disabled = !unlocked(chosenFlower);
     paintStatus(unlocked(chosenFlower) ? "" : t("locked"));
   }
-  function drawChoices() {
-    const list = $("regalo-fiori");
-    list.replaceChildren();
-    for (const id of occasion().flowers) {
-      const f = flowers.get(id);
-      if (!f) continue;
-      const b = document.createElement("button");
-      b.type = "button";
-      b.className = "regalo-fiore" + (chosenFlower === id ? " selezionato" : "");
-      b.setAttribute("aria-pressed", String(chosenFlower === id));
-      const icon = document.createElement("img");
-      icon.className = "regalo-fiore-emoji";
-      icon.alt="";icon.src=flowerSrc(id);
-      const name = document.createElement("strong");
-      name.textContent = nameOf(f);
-      const status = document.createElement("small");
-      status.textContent = premium(id) ? (unlocked(id) ? "✓ " + t("premium") : "🔒 " + t("premium")) : t("free");
-      b.append(icon, name, status);
-      b.addEventListener("click", () => {
-        if(gifBusy)return; chosenFlower = id; invalidateGif(); drawChoices(); syncPreview();
-      });
-      list.append(b);
-    }
+  function choiceButton(id){
+    const f=flowers.get(id);if(!f)return null;
+    const b=document.createElement("button");b.type="button";b.className="regalo-fiore"+(chosenFlower===id?" selezionato":"");b.setAttribute("aria-pressed",String(chosenFlower===id));
+    const icon=document.createElement("img");icon.className="regalo-fiore-emoji";icon.alt="";icon.src=flowerSrc(id);
+    const name=document.createElement("strong");name.textContent=nameOf(f);
+    const status=document.createElement("small");status.textContent=id===LEGEND?"✓ "+bouquetText()[5]:premium(id)?(unlocked(id)?"✓ ":"🔒 ")+t("premium"):t("free");
+    b.append(icon,name,status);
+    b.addEventListener("click",()=>{if(gifBusy||(id===LEGEND&&!legendaryUnlocked()))return;pendingLegend=false;chosenFlower=id;invalidateGif();drawChoices();syncPreview()});
+    return b;
+  }
+  function drawChoices(){
+    if(chosenFlower===LEGEND&&!legendaryUnlocked()){chosenFlower=data.free2d[0];preparedGif=null}
+    const list=$("regalo-fiori");list.replaceChildren();
+    for(const id of occasion().flowers){const b=choiceButton(id);if(b)list.append(b)}
+    const bouquets=$("regalo-bouquet");bouquets.replaceChildren();
+    $("regali-label-bouquet").textContent=bouquetText()[0];
+    for(const id of BOUQUETS)bouquets.append(choiceButton(id));
+    const legend=$("regalo-legendary");legend.replaceChildren();
+    $("regali-label-legendary").textContent=bouquetText()[5];
+    $("regalo-legendary-section").hidden=!legendaryUnlocked();
+    if(legendaryUnlocked())legend.append(choiceButton(LEGEND));
   }
   function relabel() {
     lang = pickLocale();
@@ -182,6 +202,7 @@
     let sizeText=32,lines=wrap(sizeText);while(lines.length*sizeText*1.28>295&&sizeText>16){sizeText--;lines=wrap(sizeText)}
     ctx.fillStyle=theme[3];const lineHeight=Math.min(sizeText*1.28,295/Math.max(1,lines.length));lines.forEach((line,i)=>ctx.fillText(line,450,785+i*lineHeight,735));
     if (safeText("regalo-da")) {ctx.font="24px Arial, sans-serif";ctx.fillStyle=theme[2];ctx.fillText(t("fromLabel") + ": " + safeText("regalo-da"),450,1130,770);}
+    if(!['dalia','garofano-rosso','viola',LEGEND].includes(chosenFlower)){ctx.font="14px Arial, sans-serif";ctx.fillStyle=theme[2];ctx.fillText("3D: vinish.dev · CC BY 4.0 · PETALI",450,1174,770);}
     return c;
   }
   function pngBlob(canvas) {
@@ -197,7 +218,7 @@
     if (!unlocked(chosenFlower)) { paintStatus(t("locked")); return; }
     try {
       const text = giftText();
-      const img=await flowerImage(chosenFlower);
+      const selected=chosenFlower;const img=await flowerImage(selected);if(selected!==chosenFlower||!unlocked(selected))return;
       const platform = window.PetaliNative?.platform || "web";
       // Android WebView non supporta in modo affidabile Web Share.
       // Passiamo il PNG al plugin nativo: apre ACTION_SEND con selettore app.
@@ -233,14 +254,14 @@
     }
   }
   async function prepareAnimation(){
-    if(gifBusy)return;
+    if(gifBusy||(chosenFlower===LEGEND&&!legendaryUnlocked()))return;
     const l=animationLabels[lang]||animationLabels.en;
     gifBusy=true;preparedGif=null;refreshGif();
-    const controls=[...document.querySelectorAll('#regali-page input,#regali-page select,#regali-page textarea,#regalo-fiori button,#regalo-gif,#regalo-condividi,#regalo-sblocca')];
+    const controls=[...document.querySelectorAll('#regali-page input,#regali-page select,#regali-page textarea,#regalo-fiori button,#regalo-bouquet button,#regalo-legendary button,#regalo-gif,#regalo-condividi,#regalo-sblocca')];
     const previous=controls.map(x=>x.disabled);controls.forEach(x=>x.disabled=true);
     let renderer;
     try{
-      if(!hasPremium()){
+      if(!hasPremium()&&chosenFlower!==LEGEND){
         const ads=window.PetaliNative?.RewardAds;
         try{if(!ads?.available?.()||await ads.watch()!==true){paintStatus(l[8]);return}}catch(error){console.warn("[PETALI GIF ad]",error?.message);paintStatus(l[8]);return}
       }
@@ -256,13 +277,13 @@
       }
       const bytes=window.PetaliGif.encode(480,640,frames,delay);
       const blob=new Blob([bytes],{type:"image/gif"});
-      preparedGif={blob,text:giftText()};
+      if(chosenFlower===LEGEND&&!legendaryUnlocked())return;preparedGif={blob,text:giftText(),id:chosenFlower};
       refreshGif();paintStatus(l[7]);
     }catch(error){console.error("[PETALI GIF generation]",error);paintStatus(({it:"Impossibile creare la GIF. Riprova.",en:"Unable to create the GIF. Try again.",es:"No se pudo crear el GIF. Inténtalo de nuevo.",pt:"Não foi possível criar o GIF. Tenta novamente.",fr:"Impossible de créer le GIF. Réessayez.",de:"GIF konnte nicht erstellt werden. Erneut versuchen.",nl:"GIF maken mislukt. Probeer opnieuw.",pl:"Nie udało się utworzyć GIF-a. Spróbuj ponownie.",ru:"Не удалось создать GIF. Повторите попытку.",tr:"GIF oluşturulamadı. Tekrar deneyin.",ar:"تعذر إنشاء الصورة المتحركة. حاول مرة أخرى.",zh:"无法创建 GIF，请重试。",hi:"GIF नहीं बन सकी। फिर कोशिश करें।",ja:"GIFを作成できませんでした。再試行してください。",ko:"GIF를 만들 수 없습니다. 다시 시도하세요.",uk:"Не вдалося створити GIF. Спробуйте ще раз."})[lang]||"Unable to create the GIF. Try again.")}
     finally{renderer?.close();gifBusy=false;controls.forEach((x,i)=>x.disabled=previous[i]);$("regalo-condividi").disabled=!unlocked(chosenFlower)}
   }
   async function shareAnimation(){
-    if(!preparedGif||gifBusy)return;
+    if(!preparedGif||gifBusy||(preparedGif.id===LEGEND&&!legendaryUnlocked()))return;
     try{
       const {blob,text}=preparedGif,platform=window.PetaliNative?.platform||"web";
       if(platform==="android"||platform==="ios"){
@@ -288,6 +309,7 @@
     });
   }
   $("regalo-sblocca").addEventListener("click", async () => {
+    if(chosenFlower===LEGEND)return;
     const commerce = window.PetaliCommerce;
     if (!commerce?.ready?.()) { paintStatus(t("failed")); return; }
     try {
@@ -307,6 +329,7 @@
   const observer=new MutationObserver(()=>{if(pickLocale()!==lang)relabel();});
   observer.observe(document.documentElement,{attributes:true,attributeFilter:["lang"]});
   window.PetaliCommerce?.subscribe?.(()=>{drawChoices();syncPreview();});
+  window.addEventListener("petali-wallet-change",()=>{if(pendingLegend&&legendaryUnlocked()){chosenFlower=LEGEND;pendingLegend=false;invalidateGif()}drawChoices();syncPreview()});
   relabel();
   // In una pagina separata l'accesso 2D va riletto dallo store.
   void Promise.resolve(window.PetaliCommerce?.refresh?.())
