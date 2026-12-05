@@ -51,19 +51,21 @@ async function readApple(env,cfg,id){
   if(parts.length!==3)fail(503,'APPLE_VERIFICATION_UNAVAILABLE');
   try{return JSON.parse(new TextDecoder().decode(decode(parts[1])))}catch{fail(503,'APPLE_VERIFICATION_UNAVAILABLE')}
 }
-async function requireLedger(db){
+async function requireLedger(db,environment){
   const v=await db.prepare("SELECT (SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='ios_credit_purchases') AS t,(SELECT COUNT(*) FROM sqlite_master WHERE type='trigger' AND name='ios_credit_purchase_apply') AS tr").first();
   if(v?.t!==1||v?.tr!==1)fail(503,'CREDIT_STORE_UNAVAILABLE');
+  const marker=await db.prepare('SELECT environment FROM ios_credit_store_environment WHERE singleton=1').first();
+  if(marker?.environment!==environment)fail(503,'CREDIT_STORE_UNAVAILABLE');
 }
 export async function creditCatalog(env,user,wallet){
-  const cfg=config(env);await requireLedger(env.DB);
+  const cfg=config(env);await requireLedger(env.DB,cfg.environment);
   if(!wallet?.code)fail(401,'AUTH_REQUIRED');
   // Check signing credentials before presenting a purchasable catalog.
   try{await appleJWT(env)}catch{fail(503,'CREDIT_STORE_UNAVAILABLE')}
   return {products:cfg.products,accountToken:await accountToken(env,user.localId)};
 }
 export async function redeemAppleCredits(env,user,wallet,transactionId){
-  const cfg=config(env);await requireLedger(env.DB);
+  const cfg=config(env);await requireLedger(env.DB,cfg.environment);
   if(typeof transactionId!=='string'||!idPattern.test(transactionId)||!wallet?.code)fail(400,'INVALID_APPLE_TRANSACTION');
   const db=env.DB;
   const previous=await db.prepare("SELECT wallet_code,product_id,credits FROM ios_credit_purchases WHERE environment=? AND transaction_id=?").bind(cfg.environment,transactionId).first();
