@@ -22,3 +22,7 @@ jobs:
           python3 verifica_petali.py
           npm ci --no-audit --no-fund
           npm test
+          npm install --no-save --package-lock=false @capacitor-community/admob@8.4.2 @capacitor/filesystem@8.1.2 @capacitor/share@8.0.1 --no-audit --no-fund
+          npx esbuild native/bridge.js --bundle --platform=browser --format=iife --outfile=/tmp/petali-native-bridge.js
+          test -s /tmp/petali-native-bridge.js
+          node --check /tmp/petali-native-bridge.js
