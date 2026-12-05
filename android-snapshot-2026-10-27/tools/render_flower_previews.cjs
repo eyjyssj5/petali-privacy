@@ -31,9 +31,9 @@ const server=http.createServer(async(req,res)=>{
      const data=c.getImageData(0,0,tmp.width,tmp.height).data;
      let count=0,x0=tmp.width,x1=-1,y0=tmp.height,y1=-1;
      for(let i=0;i<data.length;i+=4)if(data[i+3]>16){let p=i/4,x=p%tmp.width,y=Math.floor(p/tmp.width);count++;x0=Math.min(x0,x);x1=Math.max(x1,x);y0=Math.min(y0,y);y1=Math.max(y1,y)}
-     const png=tmp.toDataURL('image/png').split(',')[1];
-     const early=r.frame(.1).toDataURL('image/png');
-     return {png,width:tmp.width,height:tmp.height,count,bounds:[x0,y0,x1,y1],animated:early!==('data:image/png;base64,'+png)}
+     const crop=document.createElement('canvas');crop.width=tmp.width;crop.height=tmp.height;const cc=crop.getContext('2d');const bw=x1-x0+1,bh=y1-y0+1,scale=Math.min((crop.width*.86)/bw,(crop.height*.86)/bh);cc.drawImage(tmp,x0,y0,bw,bh,(crop.width-bw*scale)/2,(crop.height-bh*scale)/2,bw*scale,bh*scale);const png=crop.toDataURL('image/png').split(',')[1];
+     const finalRaw=final.toDataURL('image/png');const early=r.frame(.1).toDataURL('image/png');
+     return {png,width:tmp.width,height:tmp.height,count,bounds:[x0,y0,x1,y1],animated:early!==finalRaw}
     }finally{r.close()}
    },item.id);
    assert.ok(out.width>=800&&out.height>=800,item.id+' resolution');
