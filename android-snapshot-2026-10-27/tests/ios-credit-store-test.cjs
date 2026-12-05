@@ -61,6 +61,7 @@ test('iOS installer is idempotent and preserves the generated app delegate',()=>
   const s=fs.readFileSync(delegate,'utf8'),x=fs.readFileSync(story,'utf8');
   assert.equal(s.split('class PetaliCreditStorePlugin:').length-1,1);assert.ok(s.includes('// existing delegate'));
   assert.ok(x.includes('customClass="PetaliCreditViewController"'));assert.ok(x.includes('customModule="App"'));
+  cp.execFileSync('python3',['-c','import sys,xml.etree.ElementTree as ET; v=ET.parse(sys.argv[1]).find(".//viewController"); assert v.get("customClass")=="PetaliCreditViewController"; assert v.get("customModule")=="App"; assert v.get("customModuleProvider")=="target"',story]);
  }finally{fs.rmSync(tmp,{recursive:true,force:true})}
 });
 test('credit shop JavaScript and backend syntax',()=>{
