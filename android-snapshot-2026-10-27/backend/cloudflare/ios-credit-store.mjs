@@ -83,3 +83,15 @@ export async function redeemAppleCredits(env,user,wallet,transactionId){
   if(!saved||saved.wallet_code!==wallet.code||saved.product_id!==purchase.productId)fail(409,'APPLE_TRANSACTION_CONFLICT');
   return {ok:true,transactionId,credits:saved.credits};
 }
+
+// TestFlight wallets are isolated from real balances. A client-selected test
+// environment is only a routing hint; Apple's transaction is independently verified.
+export async function selectWalletEnvironment(env,body){
+  const requested=body.p_wallet_environment??'Production';
+  if(requested==='Production')return env;
+  if(requested!=='Sandbox')fail(400,'INVALID_WALLET_ENVIRONMENT');
+  if(!env.DB_SANDBOX||env.DB_SANDBOX===env.DB)fail(503,'CREDIT_SANDBOX_UNAVAILABLE');
+  const marker=await env.DB_SANDBOX.prepare('SELECT environment FROM ios_credit_store_environment WHERE singleton=1').first();
+  if(marker?.environment!=='Sandbox')fail(503,'CREDIT_SANDBOX_UNAVAILABLE');
+  return {...env,DB:env.DB_SANDBOX,APPLE_IAP_ENVIRONMENT:'Sandbox',APPLE_IAP_ISOLATED_SANDBOX:'true'};
+}
