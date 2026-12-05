@@ -1,0 +1,47 @@
+name: PETALI render and verify new flowers
+on:
+  push:
+    branches: [feature/petali-fiori-3d-20261205]
+    paths: ['.github/workflows/petali-preview-qa.yml']
+permissions:
+  contents: write
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          curl --fail --location --retry 2 --max-time 180 'https://vinish-models.pages.dev/roses-and-bouquets/roses-and-bouquets.zip' -o /tmp/petali-bouquets.zip
+          cd android-snapshot-2026-10-27
+          python3 tools/package_distinct_bouquets.py /tmp/petali-bouquets.zip
+          npm install --prefix "$RUNNER_TEMP/petali-browser" playwright --no-audit --no-fund
+          export NODE_PATH="$RUNNER_TEMP/petali-browser/node_modules"
+          node tools/render_flower_previews.cjs
+          python3 -m pip install Pillow
+          python3 - <<'PY'
+          from PIL import Image,ImageDraw
+          from pathlib import Path
+          g=Path('gioco/15-fiori-3d/gifts/previews')
+          ps=sorted(g.glob('*.png'))
+          assert len(ps)==23,len(ps)
+          sheet=Image.new('RGB',(960,((len(ps)+3)//4)*256),'#fff9f5')
+          draw=ImageDraw.Draw(sheet)
+          for i,p in enumerate(ps):
+            a=Image.open(p).convert('RGBA');a.thumbnail((222,222))
+            x=(i%4)*240;y=(i//4)*256
+            sheet.paste(a,(x+(240-a.width)//2,y),a)
+            draw.text((x+9,y+232),p.stem,fill='#422d35')
+          sheet.save('../design/flower-candidates/review-contact-sheet.jpg',quality=90)
+          PY
+          curl --fail --max-time 20 https://petali-credits.eyjyssj.workers.dev/health | python3 -c 'import json,sys; assert json.load(sys.stdin)["ready"] is True'
+      - run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-snapshot-2026-10-27/gioco/15-fiori-3d/gifts design/flower-candidates/review-contact-sheet.jpg
+          git diff --cached --quiet || git commit -m "Save real rendered previews and verified bouquet geometry"
+          git pull --rebase origin feature/petali-fiori-3d-20261205
+          git push origin HEAD:feature/petali-fiori-3d-20261205
