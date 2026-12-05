@@ -282,6 +282,7 @@
       const libero = fioreSbloccato(fiore);
       const carta = document.createElement("button");
       carta.type = "button";
+      carta.dataset.flowerId = fiore.id;
       carta.className = "carta petali-v22" + (libero ? "" : " bloccato");
       const statusKey = FIORI_GRATIS.includes(fiore.id) ? "free2d" : libero ? "unlocked2d" : "locked2d";
       const label = !acquistato && !window.PetaliSpecialFlowers?.early() && !FIORI_GRATIS.includes(fiore.id) && libero ? window.PetaliRewards.label(10) : ui(statusKey);
@@ -580,7 +581,9 @@
   const commerce = window.PetaliCommerce;
 
   let requested2D=new URL(location.href).searchParams.get('fiore');
-  function openRequested2D(){if(!requested2D)return;const f=[...Fiori.FIORI,...(window.PetaliSpecialFlowers?.twoD?.()||[])].find(x=>x.id===requested2D);if(!f||!fioreSbloccato(f))return;requested2D=null;apriFiore(f)}
+  function findRequested2D(id){return [...Fiori.FIORI,...(window.PetaliSpecialFlowers?.twoD?.()||[])].find(x=>x.id===id)}
+  function openRequested2D(){if(!requested2D)return;const f=findRequested2D(requested2D);if(!f||window.PetaliSpecialFlowers?.playable(f.id)===false)return;if(!fioreSbloccato(f)){const card=Array.from($("griglia-fiori").querySelectorAll("[data-flower-id]")).find(x=>x.dataset.flowerId===f.id);card?.scrollIntoView?.({block:"center"});return}requested2D=null;apriFiore(f)}
+  window.addEventListener("petali-select-special-2d",e=>{const f=findRequested2D(e.detail);if(!f||window.PetaliSpecialFlowers?.playable(f.id)===false)return;requested2D=null;if(fioreSbloccato(f))apriFiore(f);else window.PetaliRewards.showOffer("2d",f.id,()=>{costruisciGriglia();apriFiore(f)},compra)});
   async function configuraPagamenti() {
     try {
       await commerce.refresh();
