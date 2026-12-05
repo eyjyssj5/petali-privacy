@@ -1,4 +1,4 @@
-import { CreditStoreError, creditCatalog, redeemAppleCredits } from './ios-credit-store.mjs';
+import { CreditStoreError, creditCatalog, redeemAppleCredits, selectWalletEnvironment } from './ios-credit-store.mjs';
 const PROJECT = 'petali-fiori';
 const CODE = /^PET-[0-9A-F]{16}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -78,7 +78,8 @@ async function deleteAccount(db,user,env){
   if(!Number.isFinite(user.authTime)||user.authTime>now+60||now-user.authTime>300)fail(401,'RECENT_LOGIN_REQUIRED');
   const key=await deletionKey(user.localId);
   // One transaction: prevent recreation and remove only this user's wallet and its dependent records.
-  await db.batch([
+  const databases=[db,...(env.DB_SANDBOX&&env.DB_SANDBOX!==db?[env.DB_SANDBOX]:[])];
+  for(const db of databases)await db.batch([
     q(db,'DELETE FROM account_deletions WHERE expires_at IS NOT NULL AND expires_at<=unixepoch()'),
     q(db,'INSERT INTO account_deletions(uid_hash,expires_at) VALUES (?,NULL) ON CONFLICT(uid_hash) DO UPDATE SET expires_at=NULL',key),
     q(db,'DELETE FROM wallets WHERE user_id=?',user.localId)
@@ -87,7 +88,7 @@ async function deleteAccount(db,user,env){
   const r=await fetch('https://identitytoolkit.googleapis.com/v1/accounts:delete?key='+encodeURIComponent(env.FIREBASE_API_KEY),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken:user.token})});
   if(!r.ok){const d=await r.json().catch(()=>({}));if(d.error?.message!=='USER_NOT_FOUND')fail(r.status===429||r.status>=500?503:409,'DELETION_PENDING');}
   // Keep only a short-lived hashed guard against in-flight requests using a formerly valid token.
-  await q(db,'UPDATE account_deletions SET expires_at=unixepoch()+7200 WHERE uid_hash=?',key).run();
+  for(const db of databases)await q(db,'UPDATE account_deletions SET expires_at=unixepoch()+7200 WHERE uid_hash=?',key).run();
   return {ok:true};
 }
 export default {async fetch(request,env){
@@ -100,13 +101,16 @@ export default {async fetch(request,env){
     const user=await actor(request,env);let b;try{const raw=await request.text();if(raw.length>4096)fail(413,'INVALID');b=JSON.parse(raw||'{}')}catch(e){if(e instanceof Failure)throw e;fail(400,'INVALID')}
     if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'INVALID');
     if(path.endsWith('/petali_delete_account'))return json(await deleteAccount(env.DB,user,env));
+    env=await selectWalletEnvironment(env,b);
+    const selectedSchema=await schema(env.DB);
+    if(selectedSchema.tables!==4||selectedSchema.triggers!==3||selectedSchema.deletionTable!==1)fail(503,'UNAVAILABLE');
     const preview=await canPreview(user);
     if(path.endsWith('/petali_ios_credit_catalog'))return json(await creditCatalog(env,user,await summary(env.DB,user.localId)));
     if(path.endsWith('/petali_ios_credit_redeem')){
       const result=await redeemAppleCredits(env,user,await summary(env.DB,user.localId),b.transaction_id);
-      return json({...result,wallet:{...await summary(env.DB,user.localId),flower_preview:preview}});
+      return json({...result,wallet:{...await summary(env.DB,user.localId),flower_preview:preview,wallet_environment:env.APPLE_IAP_ENVIRONMENT||'Production'}});
     }
     const state=path.endsWith('/petali_checkin')?await checkin(env.DB,user,b):path.endsWith('/petali_send_credits')?await send(env.DB,user.localId,b):await unlock(env.DB,user.localId,b,preview);
-    return json({...state,flower_preview:preview});
+    return json({...state,flower_preview:preview,wallet_environment:env.APPLE_IAP_ENVIRONMENT||'Production'});
   }catch(e){if(e instanceof Failure||e instanceof CreditStoreError)return json({code:e.message,message:e.message},e.status);if(String(e?.message).includes('INSUFFICIENT_CREDITS'))return json({code:'INSUFFICIENT_CREDITS',message:'INSUFFICIENT_CREDITS'},400);return json({code:'UNAVAILABLE',message:'UNAVAILABLE'},503)}
 }};
