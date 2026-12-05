@@ -267,7 +267,7 @@
     try{
       if(!hasPremium()&&!early(chosenFlower)&&chosenFlower!==LEGEND){
         const ads=window.PetaliNative?.RewardAds;
-        try{if(!ads?.available?.()||await ads.watch()!==true){paintStatus(l[8]);return}}catch(error){console.warn("[PETALI GIF ad]",error?.message);paintStatus(l[8]);return}
+        try{if(!ads?.available?.()||await ads.watch()!==true){paintStatus(l[8]);return}}catch(error){console.warn("[PETALI GIF ad]",error?.message);paintStatus(window.PetaliRewards?.adMessage?.(error)||l[8]);return}
       }
       paintStatus(l[9]);
       await new Promise(resolve=>setTimeout(resolve,30));
