@@ -167,6 +167,7 @@
     "dalia": { petalo: "#f0701e", centro: "#c2410c" },
     "ciliegio": { petalo: "#f4b6c8", centro: "#c94d6e" },
     "ibisco": { petalo: "#d6334f", centro: "#8f0a22" },
+    "magnolia":{petalo:"#f4cbd7",centro:"#dabd72"}, "fiore-di-loto":{petalo:"#e989b4",centro:"#dfba42"}, "narciso":{petalo:"#ffe45b",centro:"#ef9d15"},
   };
 
   const MAMA = "M'ama";
@@ -277,13 +278,13 @@
     $("btn-sblocca").disabled = !acquistiDisponibili;
     $("btn-sblocca").textContent = acquistiDisponibili ? t("acquistaFiori") : ui("noPurchases");
     $("btn-ripristina").disabled = !acquistiDisponibili;
-    Fiori.FIORI.forEach((fiore) => {
+    [...Fiori.FIORI,...(window.PetaliSpecialFlowers?.twoD?.()||[])].filter(f=>window.PetaliSpecialFlowers?.playable(f.id)!==false).forEach((fiore) => {
       const libero = fioreSbloccato(fiore);
       const carta = document.createElement("button");
       carta.type = "button";
       carta.className = "carta petali-v22" + (libero ? "" : " bloccato");
       const statusKey = FIORI_GRATIS.includes(fiore.id) ? "free2d" : libero ? "unlocked2d" : "locked2d";
-      const label = !acquistato && !FIORI_GRATIS.includes(fiore.id) && libero ? window.PetaliRewards.label(10) : ui(statusKey);
+      const label = !acquistato && !window.PetaliSpecialFlowers?.early() && !FIORI_GRATIS.includes(fiore.id) && libero ? window.PetaliRewards.label(10) : ui(statusKey);
       carta.setAttribute("aria-label", fiore.nome[lingua] + ", " + label);
       carta.appendChild(costruisciFiore(fiore, 12).cont);
       const nome = document.createElement("strong");
@@ -303,6 +304,7 @@
   }
 
   function apriFiore(fiore) {
+    if(!fioreSbloccato(fiore))return;
     abilitaToccoFiore(false);
     fioreCorrente = fiore;
     petaliTolti = 0;
@@ -504,7 +506,7 @@
   const FIORI_GRATIS = ["rosa-rossa", "rosa-gialla", "girasole"];
 
   function fioreSbloccato(fiore) {
-    return acquistato || FIORI_GRATIS.includes(fiore.id) || window.PetaliRewards.isUnlocked("2d",fiore.id);
+    return window.PetaliSpecialFlowers?.playable(fiore.id)!==false && (window.PetaliSpecialFlowers?.early()===true || acquistato || FIORI_GRATIS.includes(fiore.id) || window.PetaliRewards.isUnlocked("2d",fiore.id));
   }
 
   function leggiStato() {
@@ -588,7 +590,7 @@
 
   function aggiornaAccesso3D() {
     // Il lucchetto compare solo prima dell'acquisto: RevenueCat decide l'accesso.
-    const sbloccato = commerce.has('3d') === true;
+    const sbloccato = window.PetaliSpecialFlowers?.early()===true || commerce.has('3d') === true;
     const link = $("btn-apri-3d");
     link.textContent = ui(sbloccato ? 'unlocked3d' : 'locked3d');
     const statoMenu = $("stato-menu-3d");
@@ -625,7 +627,7 @@
     aggiornaAccesso3D();
   });
 
-  window.addEventListener("petali-wallet-change",()=>{costruisciGriglia();window.PetaliRewards.render()});
+  window.addEventListener("petali-wallet-change",()=>{if(fioreCorrente&&!fioreSbloccato(fioreCorrente)){fioreCorrente=null;fioreAttuale=null;mostra("scelta")}costruisciGriglia();aggiornaAccesso3D();window.PetaliRewards.render()});
   $("btn-cancella").addEventListener("click", async () => {
     if (!confirm(t("confermaCancella"))) return;
     const resetLocal=()=>{localStorage.removeItem(CHIAVE_STATO);costruisciGriglia();mostra("benvenuto")};
