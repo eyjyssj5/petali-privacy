@@ -37,3 +37,6 @@ test('all scheduled 3D game models have independent removable petals',()=>{
 test('syntax of modified files',()=>{
  for(const f of ['gioco/special-flowers.js','gioco/15-fiori-3d/player.js','gioco/regali.js','backend/cloudflare/worker-legendary.mjs'])cp.execFileSync(process.execPath,['--check',path.join(root,f)]);
 });
+
+test('all fifteen new 3D assets are the revised models with removable flower parts',()=>{cp.execFileSync('python3',[path.join(root,'tools/prepare_play_models.py')],{stdio:'inherit'});const report=JSON.parse(read('gioco/15-fiori-3d/gifts/play/report.json'));assert.equal(report.length,15);for(const r of report){assert.ok(r.groups>=5,r.id);assert.ok(fs.statSync(path.join(root,'gioco/15-fiori-3d/gifts/play',r.id+'.glb')).size>1000)}});
+test('three new 2D flowers have artwork, meaning and gift advice',()=>{const window={addEventListener(){}};vm.runInNewContext(read('gioco/special-flowers.js'),{window});const items=window.PetaliSpecialFlowers.twoD();assert.equal(items.length,3);for(const f of items){assert.ok(f.significato.it);assert.ok(window.PetaliSpecialFlowers.occasion(f.id,'it'));assert.ok(fs.existsSync(path.join(root,'gioco',f.immagine)))}});
