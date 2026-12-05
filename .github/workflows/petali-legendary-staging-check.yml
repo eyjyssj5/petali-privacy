@@ -50,6 +50,45 @@ jobs:
           grep -q 'registerPluginInstance(PetaliCreditStorePlugin())' ios/App/App/AppDelegate.swift
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
 
+      - name: Launch actual iOS app and verify JavaScript-to-StoreKit bridge without making a purchase
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd android-snapshot-2026-10-27
+          # Only modify the disposable CI simulator fixture, never the app sources or release assets.
+          cat > ios/App/App/public/index.html <<'HTML'
+          <!doctype html><html><head><meta charset="utf-8"></head><body>
+          <script src="native-bridge.js"></script>
+          <script>
+          (async()=>{try{await window.PetaliNative.CreditStore.products({ids:[]});console.error('PETALI_NATIVE_PROBE_UNEXPECTED_SUCCESS')}catch(e){if(String(e?.message||e).includes('INVALID_PRODUCTS'))console.log('PETALI_NATIVE_PROBE_OK');else console.error('PETALI_NATIVE_PROBE_FAILURE',String(e?.message||e))}})();
+          </script></body></html>
+          HTML
+          DEVICE="$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k,items in reversed(list(d.items())) if "iOS" in k for x in items if x["name"].startswith("iPhone") and x.get("isAvailable",True)))')"
+          xcrun simctl boot "$DEVICE" || true
+          xcrun simctl bootstatus "$DEVICE" -b
+          xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination "id=$DEVICE" -derivedDataPath /tmp/petali-native-check CODE_SIGNING_ALLOWED=NO build
+          APP="$(find /tmp/petali-native-check/Build/Products/Debug-iphonesimulator -maxdepth 1 -name '*.app' -print -quit)"
+          test -d "$APP"
+          xcrun simctl install "$DEVICE" "$APP"
+          python3 - "$DEVICE" <<'PY'
+          import subprocess,sys,time
+          device=sys.argv[1]
+          app=subprocess.Popen(['xcrun','simctl','launch','--console-pty',device,'com.aivevia.petali'],stdout=subprocess.PIPE,stderr=subprocess.STDOUT,text=True)
+          try:
+              log,_=app.communicate(timeout=30)
+          except subprocess.TimeoutExpired:
+              app.terminate()
+              try: log,_=app.communicate(timeout=5)
+              except subprocess.TimeoutExpired: app.kill();log,_=app.communicate()
+          print(log)
+          if 'PETALI_NATIVE_PROBE_OK' not in log:
+              logs=subprocess.run(['xcrun','simctl','spawn',device,'log','show','--last','2m','--style','compact','--predicate','eventMessage CONTAINS "PETALI_NATIVE_PROBE"'],capture_output=True,text=True,timeout=30)
+              print(logs.stdout)
+              log+=logs.stdout
+          assert 'PETALI_NATIVE_PROBE_OK' in log,'Native StoreKit bridge did not return expected INVALID_PRODUCTS response'
+          PY
+
+
   verify-mobile-menu-webkit:
     if: github.ref_name == 'feature/petali-ios-credit-store-20261205'
     runs-on: ubuntu-24.04
