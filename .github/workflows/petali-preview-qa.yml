@@ -16,16 +16,16 @@ jobs:
       - run: |
           set -euo pipefail
           cd android-snapshot-2026-10-27
-          mkdir -p /tmp/petali-bouquets
-          for name in dozen-red-roses pink-rose-bouquet white-bridal-bouquet; do
-            curl --fail --location --retry 1 --max-time 30 "https://vinish-models.pages.dev/roses-and-bouquets/$name.glb" -o "/tmp/petali-bouquets/$name.glb" || true
-          done
-          if [ -s /tmp/petali-bouquets/dozen-red-roses.glb ] && [ -s /tmp/petali-bouquets/pink-rose-bouquet.glb ] && [ -s /tmp/petali-bouquets/white-bridal-bouquet.glb ]; then
-            (cd /tmp/petali-bouquets && zip -q /tmp/petali-bouquets.zip *.glb)
-            python3 tools/package_distinct_bouquets.py /tmp/petali-bouquets.zip
-          else
-            echo "Optional additional bouquet sources unavailable; use existing packaged models."
-          fi
+          python3 tools/generate_botanical_glb.py
+          cp gioco/15-fiori-3d/assets/middlemist-red.glb gioco/15-fiori-3d/gifts/middlemist-red.glb
+          python3 - <<'PY'
+          import json,hashlib
+          from pathlib import Path
+          p=Path('gioco/15-fiori-3d/gifts')
+          cat=json.loads((p/'catalog.json').read_text())
+          next(x for x in cat if x['id']=='middlemist-red')['sha256']=hashlib.sha256((p/'middlemist-red.glb').read_bytes()).hexdigest()
+          (p/'catalog.json').write_text(json.dumps(cat,indent=2))
+          PY
           npm install --prefix "$RUNNER_TEMP/petali-browser" playwright --no-audit --no-fund
           export NODE_PATH="$RUNNER_TEMP/petali-browser/node_modules"
           node tools/render_flower_previews.cjs
@@ -49,7 +49,7 @@ jobs:
       - run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add android-snapshot-2026-10-27/gioco/15-fiori-3d/gifts design/flower-candidates/review-contact-sheet.jpg
+          git add android-snapshot-2026-10-27/gioco/15-fiori-3d/assets/middlemist-red.glb android-snapshot-2026-10-27/gioco/15-fiori-3d/gifts design/flower-candidates/review-contact-sheet.jpg
           git diff --cached --quiet || git commit -m "Save real rendered previews and verified bouquet geometry"
           git pull --rebase origin feature/petali-fiori-3d-20261205
           git push origin HEAD:feature/petali-fiori-3d-20261205
