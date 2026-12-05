@@ -21,7 +21,11 @@ try{
     assert.ok(box.y>=bounds.y+bounds.height,'panel must not overlap hamburger');
     await trigger.tap();assert.equal(await panel.isVisible(),false,'second tap must close menu');
     await trigger.tap();assert.equal(await panel.isVisible(),true);
-    await page.touchscreen.tap(12,Math.min(800,box.y+box.height+12));
+    const reopened=await panel.boundingBox();
+    const outside={x:12,y:Math.min(800,reopened.y+reopened.height+12)};
+    await page.evaluate(()=>{window.__menuTouchEvents=[];for(const name of ['pointerdown','touchstart','click'])document.addEventListener(name,e=>window.__menuTouchEvents.push({name,target:e.target.id||e.target.tagName}),{capture:true,once:true})});
+    await page.touchscreen.tap(outside.x,outside.y);
+    try{await panel.waitFor({state:'hidden',timeout:1500})}catch(e){console.error(engine.name(),route,'outside touch failed',JSON.stringify(await page.evaluate(p=>({target:document.elementFromPoint(p.x,p.y)?.outerHTML?.slice(0,250),events:window.__menuTouchEvents,panelHidden:document.getElementById('petali-menu-panel').hidden}),outside)));throw e}
     assert.equal(await panel.isVisible(),false,'outside tap must close menu');
     await trigger.tap();await lang.tap();await page.locator('[data-lingua="es"]').tap();await page.waitForFunction(()=>document.documentElement.lang==='es');assert.equal(await panel.isVisible(),false);
     console.log(engine.name(),route,'PASS: real touch menu open, language, repeat, outside, selection');
