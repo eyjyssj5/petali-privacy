@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Original botanical meshes with individually removable petals. No paid assets."""
-import math, struct, json, random
+import math, struct, json, random, sys
 from pathlib import Path
 PI=math.pi
 def pad(b): return b+b'\0'*((-len(b))%4)
@@ -50,6 +50,12 @@ def flower(path,kind):
  elif kind=='magnolia':
   layers=[(6,.94,.34,.18),(3,.78,.28,.40)]
   dark=[.62,.21,.39];light=[1,.94,.91]
+ elif kind=='lotus':
+  layers=[(9,1.02,.31,.12),(10,.83,.28,.25),(9,.64,.23,.39),(7,.44,.17,.53)]
+  dark=[.56,.12,.33];light=[1,.79,.87]
+ elif kind=='narcissus':
+  layers=[(6,.94,.29,.12)]
+  dark=[.86,.62,.045];light=[1,.97,.28]
  elif kind=='viola':
   layers=[(5,.87,.49,.14)]
   dark=[.17,.025,.32];light=[.57,.35,.88]
@@ -72,7 +78,8 @@ def flower(path,kind):
      t=W*shape*w
     # concavity, subtly rolled edge, and asymmetric petal curvature.
     z=zbase+.22*math.sin(PI*u*.91)+.11*w*w*shape+.035*math.sin(PI*u*2+phase)*shape
-    if kind=='magnolia':z+=.23*u*u
+    if kind in ('magnolia','lotus'):z+=.23*u*u
+    if kind=='narcissus':z+=.07*u*u
     if kind=='middlemist':z=zbase+.12*math.sin(PI*u)+.11*u*u+.05*w*w*shape+.008*math.sin(PI*u*2+phase)*shape
     x=r*math.cos(a)-t*math.sin(a);y=.30+r*math.sin(a)+t*math.cos(a)
     shade=.25+.63*u+.08*math.sin(9*u+3*v+phase)-.06*abs(w)
@@ -87,6 +94,19 @@ def flower(path,kind):
      c=blend(c[:3],dark,vein)
     return [x,y,z],c
    g.surface('PETALO_'+str(num),28,22,petal)
+ # Lotus seedpod and narcissus corona, separate from the removable outer petals.
+ if kind=='lotus':
+  def seedpod(u,v):
+   a=2*PI*v;r=.12+.09*u
+   return [r*math.cos(a),.30+r*math.sin(a),.56+.12*u],blend([.53,.39,.045],[.98,.83,.22],u)
+  g.surface('SEEDPOD',18,36,seedpod)
+ if kind=='narcissus':
+  for k in range(6):
+   a=k*2*PI/6
+   def corona(u,v,a=a):
+    t=a+v*2*PI/6;r=.16+.18*u+.025*math.sin(5*t)*u**4
+    return [r*math.cos(t),.30+r*math.sin(t),.31+.48*u],blend([.91,.54,.014],[1,.81,.07],u)
+   num+=1;g.surface('PETALO_'+str(num),28,22,corona)
  # Small central stamens for flowers whose centre is visible.
  if kind in ('magnolia','viola'):
   for k in range(16):
@@ -98,4 +118,6 @@ def flower(path,kind):
  g.write(path)
 out=Path(__file__).resolve().parents[1]/'gioco/15-fiori-3d/assets'
 out.mkdir(parents=True,exist_ok=True)
-for id,kind in [('middlemist-red','middlemist'),('magnolia-preview','magnolia'),('viola-nuova','viola'),('garofano-rosso-nuovo','carnation')]:flower(out/(id+'.glb'),kind)
+scheduled=[('lotus-play','lotus'),('narcissus-play','narcissus')]
+original=[('middlemist-red','middlemist'),('magnolia-preview','magnolia'),('viola-nuova','viola'),('garofano-rosso-nuovo','carnation')]
+for id,kind in (scheduled if '--scheduled-only' in sys.argv else original):flower(out/(id+'.glb'),kind)
