@@ -16,7 +16,7 @@
   const flowers = new Map(window.Fiori.FIORI.map((f) => [f.id, f]));
   const LEGEND='middlemist-red';
   const legendaryUnlocked=()=>window.PetaliSpecialFlowers?.isUnlocked()===true;
-  const specials=window.PetaliSpecialFlowers;const seasonal=id=>specials?.releases.some(x=>x.id===id)===true;const early=id=>seasonal(id)&&specials?.early()===true;const available=id=>specials?.playable(id)!==false;
+  const specials=window.PetaliSpecialFlowers;const seasonal=id=>specials?.releases.some(x=>x.id===id)===true;const early=id=>specials?.early()===true;const available=id=>specials?.playable(id)!==false;
   const bouquetLabels={
     it:['Bouquet pronti','Romantico','Compleanno','Eleganza bianca','Misto primavera','Fiore Leggendario'],
     en:['Ready-made bouquets','Romantic','Birthday','White elegance','Spring mix','Legendary Flower'],
@@ -76,7 +76,7 @@
   const occasion = () => data.occasions.find((o) => o.id === $("regalo-occasione").value) || data.occasions[0];
   const nameOf = (f) => f?.nome?.[lang] || f?.nome?.en || f?.nome?.it || "";
   const premium = (id) => id!==LEGEND&&!data.free2d.includes(id);
-  const unlocked = (id) => id===LEGEND?legendaryUnlocked():available(id)&&(early(id)||!premium(id)||window.PetaliCommerce?.has?.("2d")===true);
+  const unlocked = (id) => id===LEGEND?legendaryUnlocked():available(id)&&(early(id)||!premium(id)||window.PetaliCommerce?.has?.("2d")===true||(!BOUQUETS.includes(id)&&window.PetaliRewards?.isUnlocked("2d",id)===true));
   const safeText = (id) => ($(id)?.value || "").trim().slice(0,350);
   const message = () => safeText("regalo-messaggio") || occasion().message[lang] || occasion().message.it;
   const paintStatus = (value) => { $("regalo-stato").textContent = value || ""; };
@@ -98,7 +98,7 @@
     $("regalo-preview-nome").textContent = nameOf(f);
     $("regalo-uso-etichetta").textContent = window.PetaliUsiFiori.label(lang);
     $("regalo-uso-testo").textContent = window.PetaliUsiFiori.get(f.id, lang);
-    if(f.id===LEGEND||BOUQUETS.includes(f.id))$("regalo-uso-testo").textContent=f.id===LEGEND?bouquetText()[5]:occasion().message[lang]||occasion().message.it;
+    if(BOUQUETS.includes(f.id))$("regalo-uso-testo").textContent=occasion().message[lang]||occasion().message.it;else if(specials?.meaning(f.id,lang))$("regalo-uso-testo").textContent=specials.meaning(f.id,lang)+" · "+window.PetaliUsiFiori.get(f.id,lang);
     $("regalo-preview-occasione").textContent = occasion().name[lang];
     $("regalo-preview-dedica").textContent = message();
     $("regalo-preview-destinatario").textContent = safeText("regalo-a") || "";
