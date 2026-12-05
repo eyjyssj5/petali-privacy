@@ -16,7 +16,7 @@ jobs:
           mkdir -p design/flower-candidates
           curl --fail --location --retry 2 --max-time 180 'https://vinish-models.pages.dev/flowers/flowers.zip' -o /tmp/petali-flowers.zip
           python3 - <<'PY'
-          import hashlib, json, pathlib, struct, zipfile, urllib.request
+          import hashlib, json, pathlib, struct, zipfile, subprocess
           p=pathlib.Path('design/flower-candidates')
           def inspect(b):
               assert len(b)>=20
@@ -43,7 +43,12 @@ jobs:
               ('dalia','dahlia-flower','2e6994f45f51c4e951aa5e501af9ef79ac4267ef3ca5ac8939b4d338e672939f'),
               ('garofano-rosa','pink-carnation-flower','c1f8fd7a3ffb095d60cf1f320d6652e2138b17c56175dea593115e29a0c2fffd')]:
               url='https://cdn.mint.gg/owned-artifacts/'+digest
-              with urllib.request.urlopen(url,timeout=60) as response: b=response.read(30_000_000)
+              result=subprocess.run(['curl','--fail','--location','--retry','2','--max-time','60',url],capture_output=True)
+              if result.returncode:
+                  print('Optional source unavailable:',slug)
+                  continue
+              b=result.stdout
+              assert len(b)<30_000_000
               dst=p/('mint-'+name+'.glb')
               dst.write_bytes(b)
               manifest.append({'file':dst.name,'source':'https://mint.gg/free-3d-models/'+slug,'license':'CC0-1.0',**inspect(b)})
