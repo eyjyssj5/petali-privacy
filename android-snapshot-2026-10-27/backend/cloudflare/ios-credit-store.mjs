@@ -44,8 +44,10 @@ export function validateTransaction(tx,id,token,cfg){
 async function readApple(env,cfg,id){
   const host=cfg.environment==='Production'?'https://api.storekit.apple.com':'https://api.storekit-sandbox.apple.com';
   const jwt=await appleJWT(env);
-  const r=await fetch(host+'/inApps/v1/transactions/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+jwt},redirect:'error'});
-  if(!r.ok)fail(r.status===404?400:503,r.status===404?'INVALID_APPLE_TRANSACTION':'APPLE_VERIFICATION_UNAVAILABLE');
+  let r;
+  try{r=await fetch(host+'/inApps/v1/transactions/'+encodeURIComponent(id),{headers:{Authorization:'Bearer '+jwt},redirect:'error'})}catch(e){console.warn('PETALI_IAP_VERIFY',JSON.stringify({environment:cfg.environment,stage:'apple_network',kind:e?.name==='TypeError'?'TypeError':'Other'}));fail(503,'APPLE_VERIFICATION_UNAVAILABLE')}
+  if(!r.ok){const detail=await r.json().catch(()=>({}));console.warn('PETALI_IAP_VERIFY',JSON.stringify({environment:cfg.environment,stage:'apple_response',status:r.status,errorCode:Number.isSafeInteger(detail.errorCode)?detail.errorCode:null}));fail(r.status===404?400:503,r.status===404?'INVALID_APPLE_TRANSACTION':'APPLE_VERIFICATION_UNAVAILABLE')}
+  console.info('PETALI_IAP_VERIFY',JSON.stringify({environment:cfg.environment,stage:'apple_response',status:r.status}));
   const data=await r.json();const parts=String(data.signedTransactionInfo||'').split('.');
   // The payload is obtained exclusively from Apple's authenticated HTTPS API, never from the client.
   if(parts.length!==3)fail(503,'APPLE_VERIFICATION_UNAVAILABLE');
