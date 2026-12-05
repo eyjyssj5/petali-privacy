@@ -1,0 +1,34 @@
+name: PETALI package renewed flower assets
+on:
+  push:
+    branches: [feature/petali-fiori-3d-20261205]
+    paths: ['.github/workflows/petali-prepare-new-flowers.yml']
+permissions:
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          set -euo pipefail
+          python3 -m pip install Pillow
+          cd android-snapshot-2026-10-27
+          python3 tools/generate_botanical_glb.py
+          python3 tools/package_flower_gifts.py
+          python3 - <<'PY'
+          import json,struct,pathlib
+          p=pathlib.Path('gioco/15-fiori-3d/assets/middlemist-red.glb')
+          b=p.read_bytes()
+          d=json.loads(b[20:20+struct.unpack_from('<I',b,12)[0]])
+          assert len([n for n in d['nodes'] if n['name'].startswith('PETALO_')])==52
+          print('PASS: Middlemist 52 independently removable petals')
+          PY
+      - run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add android-snapshot-2026-10-27/gioco/15-fiori-3d/assets/middlemist-red.glb android-snapshot-2026-10-27/gioco/15-fiori-3d/assets/magnolia-preview.glb android-snapshot-2026-10-27/gioco/15-fiori-3d/assets/viola-nuova.glb android-snapshot-2026-10-27/gioco/15-fiori-3d/assets/garofano-rosso-nuovo.glb android-snapshot-2026-10-27/gioco/15-fiori-3d/gifts
+          git diff --cached --quiet || git commit -m "Package the verified new floral GLBs for offline PETALI"
+          git pull --rebase origin feature/petali-fiori-3d-20261205
+          git push origin HEAD:feature/petali-fiori-3d-20261205
