@@ -46,7 +46,7 @@ def flower(path,kind):
   g.surface('LEAF_'+str(k),28,16,leaf)
  if kind=='middlemist':
   layers=[(10,.94,.37,.11),(11,.80,.35,.23),(10,.65,.31,.36),(9,.49,.25,.46),(7,.34,.19,.53),(5,.21,.115,.59)]
-  dark=[.42,.022,.12];light=[.92,.30,.48]
+  dark=[.48,.055,.17];light=[.96,.43,.57]
  elif kind=='magnolia':
   layers=[(6,.94,.34,.18),(3,.78,.28,.40)]
   dark=[.62,.21,.39];light=[1,.94,.91]
@@ -66,10 +66,14 @@ def flower(path,kind):
     if kind=='carnation':wave=.065*math.sin(24*v+phase)*u**4
     else:wave=.035*math.sin(8*v+phase)*u**3
     r=.055+L*u+(wave*L);t=W*shape*w
+    if kind=='middlemist':
+     shape=math.sin(PI*u/2)**.8
+     r=.055+L*(u-.21*w*w*u**3)+.008*math.sin(5*v+phase)*u**2
+     t=W*shape*w
     # concavity, subtly rolled edge, and asymmetric petal curvature.
     z=zbase+.22*math.sin(PI*u*.91)+.11*w*w*shape+.035*math.sin(PI*u*2+phase)*shape
     if kind=='magnolia':z+=.23*u*u
-    if kind=='middlemist':z+=.08*u*u
+    if kind=='middlemist':z=zbase+.12*math.sin(PI*u)+.11*u*u+.05*w*w*shape+.008*math.sin(PI*u*2+phase)*shape
     x=r*math.cos(a)-t*math.sin(a);y=.30+r*math.sin(a)+t*math.cos(a)
     shade=.25+.63*u+.08*math.sin(9*u+3*v+phase)-.06*abs(w)
     c=blend(dark,light,shade)
