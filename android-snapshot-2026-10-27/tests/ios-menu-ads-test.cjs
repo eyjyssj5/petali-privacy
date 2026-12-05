@@ -46,3 +46,31 @@ test('privacy distinguishes no required form, required options and genuine load 
  x=makeAds({info:{status:'OBTAINED',canRequestAds:true,privacyOptionsRequirementStatus:'REQUIRED'},privacyError:{code:'FORM_ERROR'}});await assert.rejects(x.ads.privacy(),e=>e.stage==='PRIVACY_FORM'&&e.code==='FORM_ERROR');
 });
 test('all modified JS sources parse',()=>{for(const p of ['gioco/app.js','gioco/15-fiori-3d/player.js','gioco/wallet.js','gioco/rewards.js','gioco/regali.js','native/bridge.js'])cp.execFileSync(process.execPath,['--check',path.join(root,p)])});
+
+test('hamburger explicit button opens and closes, language expansion does not close it, outside tap closes',()=>{
+ const make=()=>({hidden:false,open:false,attrs:{},listeners:{},setAttribute(k,v){this.attrs[k]=v},addEventListener(k,f){this.listeners[k]=f},focus(){this.focused=true}});
+ const menu=make(),toggle=make(),panel=make(),langs=make(),langToggle=make(),outside=make();langs.querySelector=()=>langToggle;
+ menu.contains=node=>[toggle,panel,langs,langToggle].includes(node);const d=make();d.getElementById=id=>({'petali-privacy-menu':menu,'petali-privacy-menu-toggle':toggle,'petali-menu-panel':panel,'petali-language-options':langs})[id];const window=make();window.document=d;
+ vm.runInNewContext(read('gioco/shared-menu.js'),{window});
+ const event=target=>({target,preventDefault(){},stopPropagation(){}});
+ assert.equal(panel.hidden,true);
+ toggle.listeners.click(event(toggle));assert.equal(panel.hidden,false);assert.equal(toggle.attrs['aria-expanded'],'true');
+ langToggle.listeners.click(event(langToggle));assert.equal(langs.open,true);assert.equal(panel.hidden,false);
+ toggle.listeners.click(event(toggle));assert.equal(panel.hidden,true);assert.equal(langs.open,false);
+ toggle.listeners.click(event(toggle));d.listeners.click(event(outside));assert.equal(panel.hidden,true);
+ toggle.listeners.click(event(toggle));window.PetaliMenu.close();assert.equal(panel.hidden,true);
+ for(const p of ['gioco/index.html','gioco/15-fiori-3d/index.html']){const html=read(p);assert.ok(/<button type="button" id="petali-privacy-menu-toggle"/.test(html));assert.ok(/id="petali-menu-panel" class="petali-menu-panel" hidden/.test(html))}
+ assert.ok(read('gioco/shared-menu.css').includes('.petali-menu-panel[hidden]{display:none!important}'));
+});
+test('credit product loading comes before recovery and distinguishes StoreKit versus bridge failures',()=>{
+ const wallet=read('gioco/wallet.js');assert.ok(wallet.indexOf('await plugin.products({ids})')<wallet.indexOf('await plugin.unfinished({ids,accountToken:shop.accountToken})'));assert.ok(wallet.includes('CREDIT_PRODUCTS_NOT_FOUND'));assert.ok(wallet.includes('CREDIT_PLUGIN_UNAVAILABLE'));assert.ok(wallet.includes('CREDIT_STOREKIT_ERROR'));
+});
+test('native read-only discovery can fall back to bridge without retrying a purchase',async()=>{
+ const code=read('native/bridge.js').replace(/^import .*;\s*$/gm,'');const calls=[];
+ const plugin={products:async()=>{calls.push('proxy:products');throw Object.assign(Error('not implemented'),{code:'UNIMPLEMENTED'})}};
+ const window={PetaliAdConfig:{}};
+ const Capacitor={getPlatform:()=> 'ios',nativePromise:async(name,method)=>{calls.push(name+':'+method);if(method==='purchase')throw Error('Cancelled');return {products:[]}}};
+ vm.runInNewContext(code,{window,Capacitor,registerPlugin:n=>n==='PetaliCreditStore'?plugin:{},AdMob:{},AdmobConsentStatus:{},Haptics:{},Purchases:{},Filesystem:{},Directory:{},Share:{},console});
+ await window.PetaliNative.CreditStore.products({ids:['fixture']});await assert.rejects(window.PetaliNative.CreditStore.purchase({id:'fixture'}));
+ assert.deepEqual(calls,['proxy:products','PetaliCreditStore:products','PetaliCreditStore:purchase']);
+});
