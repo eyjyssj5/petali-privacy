@@ -39,7 +39,8 @@
     return dirty?write(s):s;
   }
   function key(kind,id){if(!['2d','3d'].includes(kind)||typeof id!=='string'||!/^[a-z0-9-]{1,80}$/i.test(id))throw Error('Invalid flower');return kind+':'+id}
-  function isUnlocked(kind,id,now=Date.now()){try{return w.PetaliWallet?.isUnlocked?.(kind,id,now)===true||(state(now).unlocks[key(kind,id)]||0)>now}catch(_){return false}}
+  function isUnlocked(kind,id,now=Date.now()){try{return w.PetaliWallet?.isAuthenticated?.()===true?w.PetaliWallet.isUnlocked(kind,id,now)||(state(now).unlocks[accountKey(kind,id)]||0)>now:(state(now).unlocks[key(kind,id)]||0)>now}catch(_){return false}}
+  function accountKey(kind,id){return 'account:'+ (w.PetaliWallet?.snapshot?.()?.code||'pending')+':'+key(kind,id)}
   function useCredits(kind,id,now=Date.now()){
     if(w.PetaliWallet?.isAuthenticated?.())return w.PetaliWallet.unlock(kind,id);
     const k=key(kind,id),s=state(now);
@@ -50,14 +51,14 @@
   let busy=false;
   async function watch(kind,id){
     if(busy)return false;
-    const k=key(kind,id);
+    const k=w.PetaliWallet?.isAuthenticated?.()===true?accountKey(kind,id):key(kind,id);
     if(isUnlocked(kind,id))return true;
     const ads=w.PetaliNative?.RewardAds;
     if(!ads?.available?.())return false;
     busy=true;
     try{
       const rewarded=await ads.watch();
-      if(rewarded!==true)return false;
+      if(rewarded!==true||k!==(w.PetaliWallet?.isAuthenticated?.()===true?accountKey(kind,id):key(kind,id)))return false;
       const now=Date.now(),s=state(now);s.unlocks[k]=now+DAY;write(s);return true;
     }finally{busy=false}
   }
