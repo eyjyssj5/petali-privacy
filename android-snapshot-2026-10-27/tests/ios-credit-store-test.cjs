@@ -72,3 +72,20 @@ test('credit shop JavaScript and backend syntax',()=>{
  const wallet=fs.readFileSync(path.join(root,'gioco/wallet.js'),'utf8');
  assert.ok(wallet.includes('Compra crediti'));assert.ok(wallet.includes("native==='ios'"));assert.ok(wallet.indexOf("accept(result.wallet)")<wallet.indexOf("creditNative().finish"));
 });
+
+test('Sandbox routing never uses the production wallet or accepts the wrong database marker',async()=>{
+ const {selectWalletEnvironment,accountToken,validateTransaction}=await server();
+ const db=marker=>({prepare(){return {first:async()=>({environment:marker})}}});
+ const production=db('Production'),sandbox=db('Sandbox'),env={DB:production,DB_SANDBOX:sandbox,APPLE_IAP_ENVIRONMENT:'Production',APPLE_CREDIT_ACCOUNT_SECRET:'a'.repeat(48)};
+ assert.equal(await selectWalletEnvironment(env,{}),env);
+ assert.equal(await selectWalletEnvironment(env,{p_wallet_environment:'Production'}),env);
+ const selected=await selectWalletEnvironment(env,{p_wallet_environment:'Sandbox'});
+ assert.equal(selected.DB,sandbox);assert.equal(selected.APPLE_IAP_ENVIRONMENT,'Sandbox');assert.equal(env.DB,production);assert.equal(env.APPLE_IAP_ENVIRONMENT,'Production');
+ assert.equal(await accountToken(selected,'same-user'),await accountToken(env,'same-user'));
+ await assert.rejects(selectWalletEnvironment({...env,DB_SANDBOX:production},{p_wallet_environment:'Sandbox'}));
+ await assert.rejects(selectWalletEnvironment({...env,DB_SANDBOX:db('Production')},{p_wallet_environment:'Sandbox'}));
+ await assert.rejects(selectWalletEnvironment({...env,DB_SANDBOX:null},{p_wallet_environment:'Sandbox'}));
+ await assert.rejects(selectWalletEnvironment(env,{p_wallet_environment:'invalid'}));
+ assert.deepEqual(validateTransaction({...tx,environment:'Sandbox'},'1234',token,{...cfg,environment:'Sandbox'}),{productId:PRODUCT,credits:100});
+ assert.throws(()=>validateTransaction(tx,'1234',token,{...cfg,environment:'Sandbox'}));
+});
