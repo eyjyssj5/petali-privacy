@@ -107,7 +107,8 @@ export default {async fetch(request,env){
     const preview=await canPreview(user);
     if(path.endsWith('/petali_ios_credit_catalog'))return json(await creditCatalog(env,user,await summary(env.DB,user.localId)));
     if(path.endsWith('/petali_ios_credit_redeem')){
-      const result=await redeemAppleCredits(env,user,await summary(env.DB,user.localId),b.transaction_id);
+      let result;
+      try{result=await redeemAppleCredits(env,user,await summary(env.DB,user.localId),b.transaction_id)}catch(e){console.warn('PETALI_IAP_REDEEM',JSON.stringify({environment:env.APPLE_IAP_ENVIRONMENT,code:e instanceof CreditStoreError||e instanceof Failure?e.message:'UNEXPECTED_ERROR',status:e instanceof CreditStoreError||e instanceof Failure?e.status:503}));throw e}
       return json({...result,wallet:{...await summary(env.DB,user.localId),flower_preview:preview,wallet_environment:env.APPLE_IAP_ENVIRONMENT||'Production'}});
     }
     const state=path.endsWith('/petali_checkin')?await checkin(env.DB,user,b):path.endsWith('/petali_send_credits')?await send(env.DB,user.localId,b):await unlock(env.DB,user.localId,b,preview);
