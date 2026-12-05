@@ -94,7 +94,8 @@
     refreshGif();
     $("regalo-preview-nome").textContent = nameOf(f);
     $("regalo-uso-etichetta").textContent = window.PetaliUsiFiori.label(lang);
-    $("regalo-uso-testo").textContent = f.id===LEGEND?bouquetText()[5]:BOUQUETS.includes(f.id)?occasion().message[lang]||occasion().message.it:window.PetaliUsiFiori.get(f.id, lang);
+    $("regalo-uso-testo").textContent = window.PetaliUsiFiori.get(f.id, lang);
+    if(f.id===LEGEND||BOUQUETS.includes(f.id))$("regalo-uso-testo").textContent=f.id===LEGEND?bouquetText()[5]:occasion().message[lang]||occasion().message.it;
     $("regalo-preview-occasione").textContent = occasion().name[lang];
     $("regalo-preview-dedica").textContent = message();
     $("regalo-preview-destinatario").textContent = safeText("regalo-a") || "";
