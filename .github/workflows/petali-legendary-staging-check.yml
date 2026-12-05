@@ -49,3 +49,21 @@ jobs:
           python3 native/install-ios-credit-store.py
           grep -q 'registerPluginInstance(PetaliCreditStorePlugin())' ios/App/App/AppDelegate.swift
           xcodebuild -project ios/App/App.xcodeproj -scheme App -configuration Debug -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build
+
+  verify-mobile-menu-webkit:
+    if: github.ref_name == 'feature/petali-ios-credit-store-20261205'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Real WebKit and Chromium mobile touch test
+        run: |
+          set -euo pipefail
+          cd android-snapshot-2026-10-27
+          npm ci --no-audit --no-fund
+          npm install --no-save --package-lock=false playwright@1.58.2 --no-audit --no-fund
+          npx playwright install --with-deps webkit chromium
+          node tests/ios-menu-browser.mjs
