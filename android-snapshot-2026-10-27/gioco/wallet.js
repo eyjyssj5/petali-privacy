@@ -40,14 +40,34 @@ async function rpc(name,body={}){
 function accept(d){if((walletMode==='Sandbox'&&d?.wallet_environment!=='Sandbox')||(d?.wallet_environment&&d.wallet_environment!==walletMode))throw new WalletError(503,'CREDIT_ENVIRONMENT_MISMATCH');if(!d||!Number.isSafeInteger(d.balance)||d.balance<0||!/^PET-[0-9A-F]{16}$/.test(d.code)||!Number.isInteger(d.streak)||!Array.isArray(d.unlocks))throw new WalletError(503,'UNAVAILABLE');snap=d;notify();return d}
 async function checkin(invite){const p=invite??storage.get(INVITE);const d=accept(await rpc('petali_checkin',{p_invite:p||null}));storage.set(INVITE,null);if(session)storage.set(inviteKey(session.user_id),null);return d}
 const inviteKey=uid=>INVITE+':'+uid;
+// Auth errors must never be confused with insufficient wallet credits.
+function firebaseErrorCode(e){return String(e?.code||'UNAVAILABLE').match(/^[A-Z][A-Z0-9_]{2,79}/)?.[0]||'UNAVAILABLE'}
+async function authCall(stage,op,body){
+ try{return await firebase(op,body)}catch(e){const error=new WalletError(e?.status||503,firebaseErrorCode(e));error.authStage=stage;throw error}
+}
 async function login(email,password,invite,register){
- if(!/^\S+@\S+\.\S+$/.test(email)||email.length>254||password.length<6||password.length>4096||invite&&!/^PET-[0-9A-F]{16}$/.test(invite))throw new WalletError(400,'INVALID');
- const d=await firebase(register?'signUp':'signInWithPassword',{email,password,returnSecureToken:true}),ns=normalSession(d);
+ if(!/^\S+@\S+\.\S+$/.test(email)||email.length>254)throw new WalletError(400,'INVALID_EMAIL');
+ if(password.length<6||password.length>4096)throw new WalletError(400,'INVALID_PASSWORD_LENGTH');
+ if(invite&&!/^PET-[0-9A-F]{16}$/.test(invite))throw new WalletError(400,'INVALID_CODE');
+ const d=await authCall(register?'registration':'signIn',register?'signUp':'signInWithPassword',{email,password,returnSecureToken:true}),ns=normalSession(d);
  if(register&&invite)storage.set(inviteKey(ns.user_id),invite);
- const data=await firebase('lookup',{idToken:ns.access_token});
- if(data.users?.[0]?.emailVerified!==true){await firebase('sendOobCode',{requestType:'VERIFY_EMAIL',idToken:ns.access_token});pendingLogin={email};return false}
+ // A successful signUp has already created the account, even if lookup or mail fails.
+ if(register){authMode='signin';pendingLogin={email}}
+ const data=await authCall('lookup','lookup',{idToken:ns.access_token});
+ if(data.users?.[0]?.emailVerified!==true){
+  pendingLogin={email};
+  try{await authCall('verification','sendOobCode',{requestType:'VERIFY_EMAIL',idToken:ns.access_token})}
+  catch(e){pendingLogin.verificationError=firebaseErrorCode(e)}
+  return false
+ }
  const saved=invite||storage.get(inviteKey(ns.user_id))||null;
  setSession(ns);storage.set(INVITE,saved);pendingLogin=null;await checkin(saved);return true
+}
+function verificationMessage(){
+ if(!pendingLogin?.verificationError)return t('verifyEmail');
+ const code=pendingLogin.verificationError;
+ const msg=lang()==='it'?'Account creato, ma l’email di verifica non è stata inviata. Non registrarti di nuovo. Accedi per riprovare.':'Account created, but the verification email could not be sent. Sign in to retry.';
+ return msg+' ('+code+')';
 }
 async function resetPassword(email){if(!/^\S+@\S+\.\S+$/.test(email)||email.length>254)throw new WalletError(400,'INVALID');try{await firebase('sendOobCode',{requestType:'PASSWORD_RESET',email})}catch(e){if(e.code!=='EMAIL_NOT_FOUND')throw e}}
 const pendingKey=()=>PENDING+':'+(session?.user_id||'none')+(walletMode==='Sandbox'?':sandbox':'');
@@ -125,7 +145,7 @@ async function buyCreditPack(shop,p){
 
  async function logout(){setSession(null)}
 async function deleteAccount(password){if(!session?.email||!password)throw new WalletError(401,'RECENT_LOGIN_REQUIRED');const old=session.user_id;const ns=normalSession(await firebase('signInWithPassword',{email:session.email,password,returnSecureToken:true}));if(ns.user_id!==old)throw new WalletError(401,'AUTH_REQUIRED');session=ns;storage.set(KEY,ns);await request('/rest/v1/rpc/petali_delete_account',{},ns.access_token);storage.set(pendingKey(),null);storage.set(inviteKey(old),null);setSession(null)}
-function errorText(e){if(['CREDIT_ENVIRONMENT_UNKNOWN','CREDIT_ENVIRONMENT_MISMATCH','CREDIT_SANDBOX_UNAVAILABLE'].includes(e?.code))return (lang()==='it'?'Ambiente acquisti Apple non disponibile. Riprova.':creditText(2))+' ('+e.code+')';if(e?.code==='CREDIT_REDEEM_PENDING')return creditText(4);if(['CREDIT_PLUGIN_UNAVAILABLE','CREDIT_STOREKIT_ERROR','CREDIT_PRODUCTS_NOT_FOUND'].includes(e?.code)){const it={CREDIT_PLUGIN_UNAVAILABLE:'Il collegamento nativo iOS agli acquisti non è disponibile.',CREDIT_STOREKIT_ERROR:'Apple StoreKit non riesce a caricare i prodotti.',CREDIT_PRODUCTS_NOT_FOUND:'Apple non restituisce i tre prodotti. Verifica gli identificativi e la disponibilità in App Store Connect.'};return (lang()==='it'?it[e.code]:creditText(2))+' ('+e.code+')'}if(e?.code==='CREDIT_STORE_UNAVAILABLE')return creditText(2);if(e?.code==='PENDING')return t('pendingRetry');if(e?.code==='RECENT_LOGIN_REQUIRED')return t('recentLogin');if(e?.code==='EMAIL_NOT_VERIFIED')return t('verifyEmail');if(e?.status===400||e?.status===409||e?.status===422)return t('invalid');if(e?.status===401)return t('authRequired');return t('unavailable')}
+function errorText(e){const code=firebaseErrorCode(e);const authIT={EMAIL_EXISTS:'Indirizzo già registrato. Premi Accedi.',INVALID_LOGIN_CREDENTIALS:'Email o password non corretti.',INVALID_PASSWORD:'Email o password non corretti.',EMAIL_NOT_FOUND:'Email o password non corretti.',INVALID_EMAIL:'Indirizzo email non valido.',INVALID_PASSWORD_LENGTH:'La password deve contenere almeno 6 caratteri.',WEAK_PASSWORD:'La password non rispetta i requisiti di sicurezza.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'La password non rispetta i requisiti di sicurezza.',TOO_MANY_ATTEMPTS_TRY_LATER:'Troppi tentativi. Riprova più tardi.',QUOTA_EXCEEDED:'Limite temporaneo del servizio di autenticazione.',USER_DISABLED:'Account disabilitato.',OPERATION_NOT_ALLOWED:'Metodo di autenticazione non disponibile.',INVALID_CODE:'Codice invito non valido.',INVITE_TOO_LATE:'Codice invito non utilizzabile.'};if(authIT[code])return (lang()==='it'?authIT[code]:t('authRequired'))+' ('+code+')';if(e?.authStage)return (lang()==='it'?'Errore di autenticazione Firebase.':t('authRequired'))+' ('+e.authStage+': '+code+')';if(['CREDIT_ENVIRONMENT_UNKNOWN','CREDIT_ENVIRONMENT_MISMATCH','CREDIT_SANDBOX_UNAVAILABLE'].includes(e?.code))return (lang()==='it'?'Ambiente acquisti Apple non disponibile. Riprova.':creditText(2))+' ('+e.code+')';if(e?.code==='CREDIT_REDEEM_PENDING')return creditText(4);if(['CREDIT_PLUGIN_UNAVAILABLE','CREDIT_STOREKIT_ERROR','CREDIT_PRODUCTS_NOT_FOUND'].includes(e?.code)){const it={CREDIT_PLUGIN_UNAVAILABLE:'Il collegamento nativo iOS agli acquisti non è disponibile.',CREDIT_STOREKIT_ERROR:'Apple StoreKit non riesce a caricare i prodotti.',CREDIT_PRODUCTS_NOT_FOUND:'Apple non restituisce i tre prodotti. Verifica gli identificativi e la disponibilità in App Store Connect.'};return (lang()==='it'?it[e.code]:creditText(2))+' ('+e.code+')'}if(e?.code==='CREDIT_STORE_UNAVAILABLE')return creditText(2);if(e?.code==='PENDING')return t('pendingRetry');if(e?.code==='RECENT_LOGIN_REQUIRED')return t('recentLogin');if(e?.code==='EMAIL_NOT_VERIFIED')return t('verifyEmail');if(e?.status===400||e?.status===409||e?.status===422)return t('invalid');if(e?.status===401)return t('authRequired');return t('unavailable')}
 function el(tag,txt){const x=doc.createElement(tag);if(txt!==undefined)x.textContent=txt;return x}
 function btn(txt,fn){const b=el('button',txt);b.type='button';b.onclick=fn;return b}
 function field(label,kind='text',value=''){const wrap=el('label'),input=el('input');wrap.className='petali-wallet-field';wrap.append(el('span',label));input.type=kind;input.value=value;input.autocomplete='off';input.required=true;wrap.append(input);return {wrap,input}}
@@ -152,7 +172,7 @@ function open(kind='account',callback=null){
 function paint(){
  if(!dialog)return;const d=dialog;d.replaceChildren();walletLayout(d);d.dir=lang()==='ar'?'rtl':'ltr';const h=el('h2',!session?t(authMode==='register'?'register':authMode==='reset'?'resetPassword':'signIn'):t(dialogKind==='invite'?'inviteTitle':dialogKind==='send'?'sendTitle':dialogKind==='delete'?'delete':'account'));if(session&&dialogKind==='buy')h.textContent=creditText(0);const status=el('p');status.setAttribute('role','status');
  d.append(h,status);const close=btn(t('close'),()=>d.close());close.className='petali-wallet-secondary';
- async function run(fn,ok){if(busy)return;busy=true;const buttons=Array.from(d.querySelectorAll('button'));buttons.forEach(x=>{if(x!==close)x.disabled=true});status.textContent=t('loading');try{const result=await fn();if(dialog===d){paint();const message=typeof ok==='function'?ok(result):ok;if(message){const node=d.querySelector('[role=status]');if(node)node.textContent=message}}}catch(e){if(dialog===d)status.textContent=errorText(e)}finally{busy=false;buttons.forEach(x=>x.disabled=false)}}
+ async function run(fn,ok){if(busy)return;busy=true;const buttons=Array.from(d.querySelectorAll('button'));buttons.forEach(x=>{if(x!==close)x.disabled=true});status.textContent=t('loading');try{const result=await fn();if(dialog===d){paint();const message=typeof ok==='function'?ok(result):ok;if(message){const node=d.querySelector('[role=status]');if(node)node.textContent=message}}}catch(e){if(dialog===d){paint();const node=d.querySelector('[role=status]');if(node)node.textContent=errorText(e)}}finally{busy=false;buttons.forEach(x=>x.disabled=false)}}
  if(!session){
   const email=field(t('email'),'email',pendingLogin?.email||authEmail),password=field(t('password'),'password');email.input.autocomplete='email';email.input.dir='ltr';email.input.maxLength=254;password.input.autocomplete=authMode==='register'?'new-password':'current-password';password.input.minLength=6;
   const switchMode=mode=>{if(busy)return;authEmail=email.input.value;authMode=mode;paint()};
@@ -163,9 +183,9 @@ function paint(){
   }else if(authMode==='register'){
    const invite=field(t('inviteOptional'));invite.input.required=false;invite.input.maxLength=20;invite.input.dir='ltr';
    const consent=el('label');consent.className='petali-wallet-consent';const check=el('input');check.type='checkbox';consent.append(check,el('span',t('consent')));
-   d.append(password.wrap,invite.wrap,consent,btn(t('register'),()=>{if(!check.checked){status.textContent=t('consent');return}if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(async()=>{const ok=await login(email.input.value.trim().toLowerCase(),password.input.value,invite.input.value.trim().toUpperCase(),true);authMode='signin';return ok},ok=>ok?null:t('verifyEmail'))}),secondary('signIn','signin'));
+   d.append(password.wrap,invite.wrap,consent,btn(t('register'),()=>{if(!check.checked){status.textContent=t('consent');return}if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(async()=>{const ok=await login(email.input.value.trim().toLowerCase(),password.input.value,invite.input.value.trim().toUpperCase(),true);authMode='signin';return ok},ok=>ok?null:verificationMessage())}),secondary('signIn','signin'));
   }else{
-   d.append(password.wrap,btn(t('signIn'),()=>{if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(()=>login(email.input.value.trim().toLowerCase(),password.input.value,'',false),ok=>ok?null:t('verifyEmail'))}),secondary('register','register'),secondary('resetPassword','reset'));
+   d.append(password.wrap,btn(t('signIn'),()=>{if(!email.input.reportValidity()||!password.input.reportValidity())return;authEmail=email.input.value;void run(()=>login(email.input.value.trim().toLowerCase(),password.input.value,'',false),ok=>ok?null:verificationMessage())}),secondary('register','register'),secondary('resetPassword','reset'));
   }
  }else if(dialogKind==='delete'){
   const pw=field(t('recentLogin'),'password');pw.input.autocomplete='current-password';
