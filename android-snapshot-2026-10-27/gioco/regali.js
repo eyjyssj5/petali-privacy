@@ -315,6 +315,7 @@
   $("regalo-sblocca").addEventListener("click", async () => {
     if(chosenFlower===LEGEND)return;
     const commerce = window.PetaliCommerce;
+    if(!BOUQUETS.includes(chosenFlower)&&window.PetaliRewards){const id=chosenFlower;window.PetaliRewards.showOffer("2d",id,()=>{drawChoices();syncPreview()},()=>commerce.buy("2d"));return;}
     if (!commerce?.ready?.()) { paintStatus(t("failed")); return; }
     try {
       await commerce.buy("2d");
