@@ -58,7 +58,7 @@
     busy=true;
     try{
       const rewarded=await ads.watch();
-      if(rewarded!==true||k!==(w.PetaliWallet?.isAuthenticated?.()===true?accountKey(kind,id):key(kind,id)))return false;
+      if(rewarded!==true||k.startsWith('account:pending:')||k!==(w.PetaliWallet?.isAuthenticated?.()===true?accountKey(kind,id):key(kind,id)))return false;
       const now=Date.now(),s=state(now);s.unlocks[k]=now+DAY;write(s);return true;
     }finally{busy=false}
   }
