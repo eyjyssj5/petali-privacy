@@ -1,0 +1,68 @@
+name: PETALI botanical asset staging
+on:
+  push:
+    branches: [feature/petali-fiori-3d-20261205]
+    paths: ['.github/workflows/petali-flower-candidates.yml']
+permissions:
+  contents: write
+jobs:
+  import:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch and inspect licensed assets
+        run: |
+          set -euo pipefail
+          mkdir -p design/flower-candidates
+          curl --fail --location --retry 2 --max-time 180 'https://vinish-models.pages.dev/flowers/flowers.zip' -o /tmp/petali-flowers.zip
+          python3 - <<'PY'
+          import hashlib, json, pathlib, struct, zipfile, urllib.request
+          p=pathlib.Path('design/flower-candidates')
+          def inspect(b):
+              assert len(b)>=20
+              magic, version, size, n, typ=struct.unpack_from('<4sIIII',b)
+              assert magic==b'glTF' and version==2 and size==len(b) and typ==0x4e4f534a
+              d=json.loads(b[20:20+n])
+              assert d.get('meshes') and d.get('nodes')
+              return {'bytes':len(b),'sha256':hashlib.sha256(b).hexdigest(),'meshes':len(d['meshes']),'nodes':len(d['nodes']),'named_petals':[x.get('name','') for x in d['nodes'] if 'petal' in x.get('name','').lower()],'extensions_required':d.get('extensionsRequired',[])}
+          manifest=[]
+          with zipfile.ZipFile('/tmp/petali-flowers.zip') as z:
+              for item in z.infolist():
+                  if not item.filename.lower().endswith('.glb'): continue
+                  name=pathlib.PurePosixPath(item.filename).name
+                  assert item.file_size<30_000_000
+                  b=z.read(item)
+                  dst=p/('vinish-'+name)
+                  assert not dst.exists()
+                  dst.write_bytes(b)
+                  manifest.append({'file':dst.name,'source':'https://vinish.dev/free-3d-models/flowers','author':'vinish.dev','license':'CC-BY-4.0',**inspect(b)})
+          assert len(manifest)==16, len(manifest)
+          for name,slug,digest in [
+              ('loto-bianco','white-lotus-flower','e17eb404f2850db8b03a1763665f0c2de73752de90afa16d63b312872f6b3511'),
+              ('narciso','yellow-daffodil-flower','5fab8f4dda0f3334e2af8a0b9460cc76b03d581193e7017dbb728a0601f401ce'),
+              ('dalia','dahlia-flower','2e6994f45f51c4e951aa5e501af9ef79ac4267ef3ca5ac8939b4d338e672939f'),
+              ('garofano-rosa','pink-carnation-flower','c1f8fd7a3ffb095d60cf1f320d6652e2138b17c56175dea593115e29a0c2fffd')]:
+              url='https://cdn.mint.gg/owned-artifacts/'+digest
+              with urllib.request.urlopen(url,timeout=60) as response: b=response.read(30_000_000)
+              dst=p/('mint-'+name+'.glb')
+              dst.write_bytes(b)
+              manifest.append({'file':dst.name,'source':'https://mint.gg/free-3d-models/'+slug,'license':'CC0-1.0',**inspect(b)})
+          (p/'manifest.json').write_text(json.dumps(manifest,indent=2))
+          print('Validated candidate GLBs:',len(manifest))
+          PY
+          cat > design/flower-candidates/README.md <<'EOF'
+          # Candidate models — not approved or bundled
+          Vinish.dev models: https://vinish.dev/free-3d-models/flowers
+          Author vinish.dev; Creative Commons Attribution 4.0, https://creativecommons.org/licenses/by/4.0/.
+          Mint models: CC0 1.0, https://creativecommons.org/publicdomain/zero/1.0/.
+          See manifest.json for provenance and geometry checks. Preserve attribution if used.
+          Static gift assets must not replace playable models without independent petal geometry and device tests.
+          The pink carnation is a reference candidate only; the red carnation remains red in PETALI.
+          EOF
+      - name: Save staged assets
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add design/flower-candidates
+          git diff --cached --quiet || git commit -m "Stage licensed and structurally validated botanical GLBs"
+          git push origin HEAD:feature/petali-fiori-3d-20261205
