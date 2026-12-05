@@ -1,0 +1,209 @@
+[
+  {
+    "id": "rosa-rossa",
+    "file": "gifts/rosa-rossa.glb",
+    "metodo": "rose",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "490142ea0453eb862f48a43c3d2c4a34f6d769500bcf885876edfcdb7c3e2993"
+  },
+  {
+    "id": "girasole",
+    "file": "gifts/girasole.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "2854dacb5f88e5d50369404041fc7711e8b6135e2c9c66d3bd6f0e0f590779e5"
+  },
+  {
+    "id": "orchidea",
+    "file": "gifts/orchidea.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "4e8210ad320bff5e313e87ed687083454a6ee0449c6382ea71631d72ac144ddf"
+  },
+  {
+    "id": "lavanda",
+    "file": "gifts/lavanda.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "3df19729e2a238fe66c3beb49d68790a47282ebfccface385dc3790ed60e9435"
+  },
+  {
+    "id": "papavero",
+    "file": "gifts/papavero.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "22fe7c2ecb3a9d649226ebbcd625a4d2b26240d1192fbbac291f25f3c7cda3e0"
+  },
+  {
+    "id": "iris",
+    "file": "gifts/iris.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "8edbc4c8c7293dd979aeba587477f187492cce0b20edfac6234200ba79bc5497"
+  },
+  {
+    "id": "ortensia",
+    "file": "gifts/ortensia.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "eae404e2237365f59c1c2fe684851579bf2ea98579b47fd4ea741101ab36d7a8"
+  },
+  {
+    "id": "peonia",
+    "file": "gifts/peonia.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "f3e48486fbf94c1eebbb985b554009a9e43c63f4913aec9137bc39191d552768"
+  },
+  {
+    "id": "dalia",
+    "file": "gifts/dalia.glb",
+    "metodo": "petals",
+    "license": "CC0-1.0",
+    "source": "https://mint.gg/free-3d-models",
+    "notes": "Mint",
+    "sha256": "f9b5a4d81c53f81046ab6601b4607f7a6523f54277b35bfb53c977695819749b"
+  },
+  {
+    "id": "ciliegio",
+    "file": "gifts/ciliegio.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "11e6f04b7d13315e2d9cf2893e085160c26f576d988ad0bc9c41d1ca180553e7"
+  },
+  {
+    "id": "ibisco",
+    "file": "gifts/ibisco.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "e286874a8e0d554b869d68cac46f5fa9779b58a71c4066871d9beb4e76870c1e"
+  },
+  {
+    "id": "fiore-di-loto",
+    "file": "gifts/fiore-di-loto.glb",
+    "metodo": "petals",
+    "license": "CC0-1.0",
+    "source": "https://mint.gg/free-3d-models",
+    "notes": "Mint",
+    "sha256": "43778b022dfaa921c7385922a5a0e26e66ea929fda0dbd999410aec3f274c926"
+  },
+  {
+    "id": "narciso",
+    "file": "gifts/narciso.glb",
+    "metodo": "petals",
+    "license": "CC0-1.0",
+    "source": "https://mint.gg/free-3d-models",
+    "notes": "Mint",
+    "sha256": "759ac8d6dbef505c66880193bc8517870d5c8728672d76511a4ce56e71c808b6"
+  },
+  {
+    "id": "bouquet-misto",
+    "file": "gifts/bouquet-misto.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev",
+    "sha256": "537dab7b023c48c15249e03945f5378c1b4ba0c414eec7978dab0305ca9106bf"
+  },
+  {
+    "id": "rosa-gialla",
+    "file": "gifts/rosa-gialla.glb",
+    "metodo": "rose",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev; recoloured yellow",
+    "sha256": "fddb674df348c66cb8b7886013aa0ca2b4dcd1d9dfe03b9a4492beeb73c35241"
+  },
+  {
+    "id": "tulipano-rosso",
+    "file": "gifts/tulipano-rosso.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev; single red tulip selected and recoloured",
+    "sha256": "50b6c02c66218f96b88bf695a597c61b9d760ad0a8333bdde5add5232cc1f3ea"
+  },
+  {
+    "id": "garofano-rosso",
+    "file": "gifts/garofano-rosso.glb",
+    "metodo": "petals",
+    "license": "CC0-1.0",
+    "source": "https://mint.gg/free-3d-models/pink-carnation-flower",
+    "notes": "Red petal recolour",
+    "sha256": "c9da78c9ee22bce189ce88470662b737210c99185013ca7c9a7c1fa5a797a8f6"
+  },
+  {
+    "id": "viola",
+    "file": "gifts/viola.glb",
+    "metodo": "petals",
+    "license": "Original",
+    "source": "AIVEVIA",
+    "notes": "",
+    "sha256": "7be048d8b5a5098dcef853d7391b192d346b565f506c51d035bcf048dac94c9d"
+  },
+  {
+    "id": "magnolia",
+    "file": "gifts/magnolia.glb",
+    "metodo": "petals",
+    "license": "Original",
+    "source": "AIVEVIA",
+    "notes": "",
+    "sha256": "adfbc9c50d7dbffe1bb5fde115914cec58a3caeb37c5ed39e6dd1e4ee4a6b71c"
+  },
+  {
+    "id": "middlemist-red",
+    "file": "gifts/middlemist-red.glb",
+    "metodo": "petals",
+    "license": "Original",
+    "source": "AIVEVIA",
+    "notes": "",
+    "sha256": "56a265b5ce0cdd1e9d800aad9184ff42c7c6cf082dfa21b168813e540a8a2d5d"
+  },
+  {
+    "id": "bouquet-romantico",
+    "file": "gifts/bouquet-romantico.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev; floral colourway modified",
+    "sha256": "c431533f930b4ae91ebfa88c9f95af9813df31994dcca9f7f182841c5d52bc5e"
+  },
+  {
+    "id": "bouquet-compleanno",
+    "file": "gifts/bouquet-compleanno.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev; floral colourway modified",
+    "sha256": "272eff6ad39a1b179d27001a078ee257dcbafaab1f171b430d38acf2dacf9e0c"
+  },
+  {
+    "id": "bouquet-eleganza",
+    "file": "gifts/bouquet-eleganza.glb",
+    "metodo": "petals",
+    "license": "CC-BY-4.0",
+    "source": "https://vinish.dev/free-3d-models/flowers",
+    "notes": "vinish.dev; floral colourway modified",
+    "sha256": "9c4aa239a09a6062502e933afe32a4a533daeeff71028f6f99d39ee04e43fbe5"
+  }
+]
