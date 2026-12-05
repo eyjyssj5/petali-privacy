@@ -457,9 +457,7 @@
     document.querySelectorAll(".lingua[data-lingua]").forEach((b) => {
       b.classList.toggle("attiva", b.dataset.lingua === lingua);
     });
-    document.querySelectorAll("details.menu-lingue").forEach((d) => { d.open = false; });
-    const languageOptions = $("petali-language-options");
-    if (languageOptions) languageOptions.open = false;
+    window.PetaliMenu?.close();
     window.PetaliWallet?.renderMenu?.();
     window.PetaliRewards?.render?.();
     aggiornaPulsanteSuono();
