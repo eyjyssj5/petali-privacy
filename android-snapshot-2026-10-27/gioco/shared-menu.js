@@ -1,17 +1,17 @@
 (function(root){
 "use strict";
-const d=root.document,menu=d.getElementById('petali-privacy-menu'),toggle=d.getElementById('petali-privacy-menu-toggle'),langs=d.getElementById('petali-language-options');
-if(!menu||!toggle||!langs)return;
+const d=root.document,menu=d.getElementById('petali-privacy-menu'),toggle=d.getElementById('petali-privacy-menu-toggle'),panel=d.getElementById('petali-menu-panel'),langs=d.getElementById('petali-language-options');
+if(!menu||!toggle||!panel||!langs)return;
 const langToggle=langs.querySelector('summary');
-function sync(){toggle.setAttribute('aria-expanded',String(menu.open));langToggle.setAttribute('aria-expanded',String(langs.open))}
-function close(){langs.open=false;menu.open=false;sync()}
-toggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(menu.open)close();else{langs.open=false;menu.open=true;sync()}});
+function sync(){toggle.setAttribute('aria-expanded',String(!panel.hidden));langToggle.setAttribute('aria-expanded',String(langs.open))}
+function close(){panel.hidden=true;langs.open=false;sync()}
+function open(){langs.open=false;panel.hidden=false;sync()}
+toggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(panel.hidden)open();else close()});
 langToggle.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();langs.open=!langs.open;sync()});
-menu.addEventListener('toggle',()=>{if(!menu.open)langs.open=false;sync()});
 langs.addEventListener('toggle',sync);
-menu.addEventListener('click',e=>{if(e.target.closest('button'))close()});
-d.addEventListener('click',e=>{if(menu.open&&!menu.contains(e.target))close()},true);
-d.addEventListener('keydown',e=>{if(e.key==='Escape'&&menu.open){e.preventDefault();close();toggle.focus()}});
+panel.addEventListener('click',e=>{if(e.target.closest('button'))close()});
+d.addEventListener('click',e=>{if(!panel.hidden&&!menu.contains(e.target))close()},true);
+d.addEventListener('keydown',e=>{if(e.key==='Escape'&&!panel.hidden){e.preventDefault();close();toggle.focus()}});
 root.addEventListener('pagehide',close);
-root.PetaliMenu=Object.freeze({close});sync();
+root.PetaliMenu=Object.freeze({close});close();
 })(window);
