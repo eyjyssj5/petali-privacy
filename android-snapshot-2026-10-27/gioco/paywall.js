@@ -10,20 +10,49 @@
   const sdk = () => window.PetaliNative?.Purchases || window.Capacitor?.Plugins?.Purchases;
   const play = () => window.PetaliNative?.Billing || window.Capacitor?.Plugins?.PetaliBilling;
   const key = () => config.ios;
-  // iOS Ad Hoc reward tests must start without historical StoreKit entitlements.
-  // Purchase/restore are still available explicitly; live builds always auto-refresh.
-  const isolatedTest = () => platform() === 'ios' && window.PetaliAdConfig?.test === true;
-  const TEST_STORE_KEY = 'petali.test.store.explicit.v2';
-  let explicitStore = false;
+  // Sandbox purchases already made with this Apple ID must not unlock a new PETALI test account.
+  // Production keeps automatic store restoration. Explicit purchase/restore remains available in Sandbox.
+  const TEST_STORE_KEY = 'petali.test.store.explicit.v3';
+  let testScope = null, scopeEpoch = 0, explicitStore = false;
+  const scope = () => window.PetaliWallet?.isAuthenticated?.() === true
+    ? 'account:' + (window.PetaliWallet?.snapshot?.()?.code || 'pending') : 'guest';
+  async function currentScope() {
+    if (platform() !== 'ios') return 'live';
+    if (window.PetaliAdConfig?.test === true) return scope();
+    const bridge = window.PetaliNative?.CreditStore;
+    if (!bridge?.walletEnvironment) return 'live';
+    const result = await bridge.walletEnvironment();
+    if (result?.environment === 'Production') return 'live';
+    if (result?.environment === 'Sandbox') return scope();
+    throw Error('Store environment unavailable');
+  }
+  function changeScope(next) {
+    if (testScope !== next) {
+      testScope = next; scopeEpoch++; explicitStore = false;
+      rights = { '2d': false, '3d': false }; emit();
+    }
+  }
   function storeEnabled() {
-    if (!isolatedTest()) return true;
-    try { return explicitStore || window.sessionStorage?.getItem(TEST_STORE_KEY) === '1'; }
+    if (testScope === 'live') return true;
+    if (!testScope || testScope.endsWith(':pending')) return false;
+    try { return explicitStore || window.localStorage?.getItem(TEST_STORE_KEY + ':' + testScope) === '1'; }
     catch (_) { return explicitStore; }
   }
   function enableStore() {
+    if (testScope === 'live') return;
+    if (!testScope || testScope.endsWith(':pending')) throw Error('Account not ready');
     explicitStore = true;
-    try { window.sessionStorage?.setItem(TEST_STORE_KEY, '1'); } catch (_) {}
+    try { window.localStorage?.setItem(TEST_STORE_KEY + ':' + testScope, '1'); } catch (_) {}
   }
+  async function syncScope() {
+    const next = await currentScope(); changeScope(next); return scopeEpoch;
+  }
+  // Wallet changes are synchronous: never display old account rights while a new identity loads.
+  window.addEventListener?.('petali-wallet-change', () => {
+    if (platform() !== 'ios' || testScope === 'live') return;
+    changeScope(scope());
+    void refresh().catch(() => {});
+  });
   const activeRight = entitlement => entitlement?.isActive === true;
   const productId = kind => kind === '3d' ? (config.androidProduct3d || 'fiori_3d') : (config.androidProduct2d || 'fiori_2d');
   const entName = kind => kind === '3d' ? (config.entitlement3d || 'fiori_3d') : (config.entitlement2d || 'fiori_2d');
@@ -58,6 +87,7 @@
     return started;
   }
   async function refresh() {
+    const epoch = await syncScope();
     if (!storeEnabled()) { rights = { '2d': false, '3d': false }; emit(); return { ...rights }; }
     if (!(await init())) { rights = { '2d': false, '3d': false }; emit(); return { ...rights }; }
     try {
@@ -65,7 +95,7 @@
         applyPlay(await play().getPurchases());
       } else {
         const response = await sdk().getCustomerInfo();
-        apply(response.customerInfo);
+        if (epoch === scopeEpoch && storeEnabled()) apply(response.customerInfo);
       }
     } catch (e) {
       rights = { '2d': false, '3d': false };
@@ -88,12 +118,15 @@
     return pack;
   }
   async function buy(kind) {
+    const epoch = await syncScope();
+    if(testScope?.endsWith(':pending')) throw Error('Account not ready');
     const pack = await product(kind);
     if (platform() === 'android') {
       await play().purchase({ productId: pack.productId });
       await refresh();
     } else {
       const purchase = await sdk().purchasePackage({ aPackage: pack });
+      if(epoch !== scopeEpoch) throw Error('Account changed; restore purchases to recover');
       enableStore();
       apply(purchase?.customerInfo);
       if (!rights[kind]) await refresh();
@@ -102,11 +135,14 @@
     return true;
   }
   async function restore() {
+    const epoch = await syncScope();
+    if(testScope?.endsWith(':pending')) throw Error('Account not ready');
     if (!(await init())) throw new Error('Ripristino non disponibile in questa versione di prova.');
     if (platform() === 'android') {
       return refresh();
     }
     const restored = await sdk().restorePurchases();
+    if(epoch !== scopeEpoch) throw Error('Account changed; retry restore');
     enableStore();
     apply(restored?.customerInfo);
     await refresh();
