@@ -229,3 +229,13 @@ html, body { touch-action: pan-y; -webkit-text-size-adjust: 100%; overflow-x: hi
 
 /* 16 locales, long labels and RTL. */
 details.menu-lingue .menu-voci{max-height:min(65vh,480px);overflow-y:auto;overscroll-behavior:contain;max-width:min(86vw,340px)}details.menu-lingue .menu-voci .lingua{white-space:normal;overflow-wrap:anywhere;text-align:start}html[dir="rtl"] details.menu-lingue{right:auto;left:12px}html[dir="rtl"] details.menu-lingue .menu-voci{left:0;right:auto}html[dir="rtl"] input,html[dir="rtl"] textarea{text-align:start}
+
+/* Nested language selector: only its translated heading is shown until expanded. */
+details.menu-lingue:not([open]) > .menu-voci{display:none}
+details.menu-lingue .petali-language-options{width:100%;margin:0;padding:0}
+details.menu-lingue .petali-language-options > summary.lingua{display:flex;align-items:center;justify-content:space-between;gap:12px;width:100%;box-sizing:border-box;cursor:pointer;font:inherit;font-size:15px;text-align:start}
+details.menu-lingue .petali-language-options > summary.lingua::after{content:"▸";flex-shrink:0}
+details.menu-lingue .petali-language-options[open] > summary.lingua::after{content:"▾"}
+details.menu-lingue .petali-language-list{display:flex;flex-direction:column;gap:4px;padding-block:5px;max-height:35dvh;overflow-y:auto;overscroll-behavior:contain}
+details.menu-lingue .petali-language-options:not([open]) > .petali-language-list{display:none}
+details.menu-lingue .petali-language-list .lingua{font-size:14px;padding:8px 12px}
