@@ -137,7 +137,7 @@
   const aliases = {"tulipano":"tulipano-rosso","garofano":"garofano-rosso"};
   function get(id, lang) {
     const row = flowers[aliases[id] || id];
-    return row ? row[lang] || row.it : "";
+    return row ? row[lang] || row.en || row.it : root.PetaliSpecialFlowers?.occasion?.(id,lang)||"";
   }
   function label(lang) { return labels[lang] || labels.it; }
   const api = Object.freeze({flowers, labels, get, label});
