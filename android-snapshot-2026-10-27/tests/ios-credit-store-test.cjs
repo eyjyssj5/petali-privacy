@@ -57,7 +57,10 @@ test('iOS installer is idempotent and preserves the generated app delegate',()=>
   for(const f of ['native/ios/PetaliCreditStore.swift','native/install-ios-credit-store.py'])fs.copyFileSync(path.join(root,f),path.join(tmp,f));
   const delegate=path.join(tmp,'ios/App/App/AppDelegate.swift'),story=path.join(tmp,'ios/App/App/Base.lproj/Main.storyboard');
   fs.writeFileSync(delegate,'import UIKit\n// existing delegate\n');fs.writeFileSync(story,'<document><viewController customClass="CAPBridgeViewController" customModule="Capacitor" id="x"/></document>'.replace('/>','> </viewController>'));
+  const config=path.join(tmp,'ios/App/App/capacitor.config.json');
+  fs.writeFileSync(config,JSON.stringify({appId:'com.aivevia.petali',packageClassList:['HapticsPlugin']}));
   for(let i=0;i<2;i++)cp.execFileSync('python3',[path.join(tmp,'native/install-ios-credit-store.py')]);
+  assert.deepEqual(JSON.parse(fs.readFileSync(config,'utf8')).packageClassList,['HapticsPlugin','PetaliCreditStorePlugin']);
   const s=fs.readFileSync(delegate,'utf8'),x=fs.readFileSync(story,'utf8');
   assert.equal(s.split('class PetaliCreditStorePlugin:').length-1,1);assert.ok(s.includes('// existing delegate'));
   assert.ok(x.includes('customClass="PetaliCreditViewController"'));assert.ok(x.includes('customModule="App"'));
