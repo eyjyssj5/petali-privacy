@@ -1,0 +1,44 @@
+/* PETALI: future collection and account-bound legendary progress. */
+(function(w){
+'use strict';
+const translations={
+it:['Prossimamente','Magnolia','Fiore di loto','Narciso','Fiore Leggendario','La rarità non si compra. Si conquista.','giorni consecutivi','Non acquistabile','Accedi per iniziare la sfida','Conquistato','Contatore non disponibile'],
+en:['Coming soon','Magnolia','Lotus flower','Daffodil','Legendary Flower','Rarity cannot be bought. Earn it.','consecutive days','Not purchasable','Sign in to begin the challenge','Earned','Progress unavailable'],
+es:['Próximamente','Magnolia','Flor de loto','Narciso','Flor legendaria','La rareza no se compra. Se conquista.','días consecutivos','No se puede comprar','Inicia sesión para comenzar','Conquistada','Progreso no disponible'],
+pt:['Em breve','Magnólia','Flor de lótus','Narciso','Flor lendária','A raridade não se compra. Conquista-se.','dias consecutivos','Não está à venda','Inicia sessão para começar','Conquistada','Progresso indisponível'],
+fr:['Prochainement','Magnolia','Fleur de lotus','Narcisse','Fleur légendaire','La rareté ne s’achète pas. Elle se mérite.','jours consécutifs','Non achetable','Connectez-vous pour commencer','Conquise','Progression indisponible'],
+de:['Demnächst','Magnolie','Lotusblüte','Narzisse','Legendäre Blume','Seltenheit kann man nicht kaufen. Man muss sie verdienen.','Tage in Folge','Nicht käuflich','Anmelden, um zu beginnen','Verdient','Fortschritt nicht verfügbar'],
+nl:['Binnenkort','Magnolia','Lotusbloem','Narcis','Legendarische bloem','Zeldzaamheid moet je verdienen.','opeenvolgende dagen','Niet te koop','Log in om te beginnen','Verdiend','Voortgang niet beschikbaar'],
+pl:['Wkrótce','Magnolia','Kwiat lotosu','Narcyz','Legendarny kwiat','Rzadkości nie można kupić. Trzeba ją zdobyć.','kolejnych dni','Nie na sprzedaż','Zaloguj się, aby rozpocząć','Zdobyty','Postęp niedostępny'],
+ru:['Скоро','Магнолия','Лотос','Нарцисс','Легендарный цветок','Редкость нельзя купить. Её нужно заслужить.','дней подряд','Не продаётся','Войдите, чтобы начать','Получен','Прогресс недоступен'],
+tr:['Yakında','Manolya','Lotus çiçeği','Nergis','Efsanevi çiçek','Nadirlik satın alınmaz, kazanılır.','ardışık gün','Satın alınamaz','Başlamak için giriş yap','Kazanıldı','İlerleme kullanılamıyor'],
+ar:['قريبًا','ماغنوليا','زهرة اللوتس','نرجس','الزهرة الأسطورية','الندرة لا تُشترى، بل تُكتسب.','أيام متتالية','غير قابلة للشراء','سجّل الدخول للبدء','تم الحصول عليها','التقدم غير متاح'],
+zh:['即将推出','木兰','莲花','水仙','传奇之花','稀有之物无法购买，只能赢得。','连续天数','不可购买','登录以开始挑战','已获得','进度不可用'],
+hi:['जल्द आ रहा है','मैग्नोलिया','कमल','नरगिस','पौराणिक फूल','दुर्लभता खरीदी नहीं, अर्जित की जाती है।','लगातार दिन','खरीदने के लिए उपलब्ध नहीं','शुरू करने के लिए लॉग इन करें','अर्जित','प्रगति उपलब्ध नहीं'],
+ja:['近日公開','マグノリア','ハス','スイセン','伝説の花','希少な花は買えない。獲得するもの。','連続日数','購入不可','ログインして開始','獲得済み','進捗を取得できません'],
+ko:['출시 예정','목련','연꽃','수선화','전설의 꽃','희귀함은 사는 것이 아니라 얻는 것이다.','연속 일수','구매 불가','로그인하여 시작','획득 완료','진행 상황을 확인할 수 없음'],
+uk:['Незабаром','Магнолія','Лотос','Нарцис','Легендарна квітка','Рідкість не купують, а здобувають.','днів поспіль','Не продається','Увійдіть, щоб почати','Здобуто','Прогрес недоступний']
+};
+const doc=w.document;
+function state(s){const n=s?.legendary_streak,u=s?.legendary_unlocked;return Number.isInteger(n)&&n>=0&&n<=100&&(u===0||u===1)&&((n===100)===(u===1))?{count:n,unlocked:u===1}:null}
+function progress(){return state(w.PetaliWallet?.snapshot?.())}
+function render(){
+ const t=translations[doc.documentElement.lang]||translations.en;
+ const host=doc.getElementById('petali-special-flowers');if(!host)return;
+ const s=progress(),logged=w.PetaliWallet?.isAuthenticated?.()===true;
+ host.replaceChildren();
+ const el=(tag,txt,cls)=>{const a=doc.createElement(tag);if(txt)a.textContent=txt;if(cls)a.className=cls;return a};
+ const h=el('h2',t[0]);host.append(h);
+ const grid=el('div','','petali-special-grid');
+ for(let i=1;i<=3;i++){const c=el('article','','petali-special-card');const img=el('span',['','❀','✿','❁'][i],'petali-special-silhouette');img.setAttribute('aria-hidden','true');c.append(img,el('strong',t[i]),el('small','🔒 '+t[0]));grid.append(c)}
+ host.append(grid);
+ const rare=el('article','','petali-legendary-card');
+ rare.append(el('small',t[4]),el('h3',"Middlemist’s Red"),el('p',t[5]));
+ const bar=el('progress');bar.max=100;bar.value=s?.count||0;bar.setAttribute('aria-label',t[6]);rare.append(bar,el('strong',s?s.count+'/100 '+t[6]:logged?t[10]:'0/100 '+t[6]),el('small',t[7]));
+ if(!logged&&w.PetaliWallet?.enabled){const b=el('button',t[8]);b.type='button';b.onclick=()=>w.PetaliWallet.open('account');rare.append(b)}
+ if(s?.unlocked){rare.append(el('strong','✓ '+t[9]))}
+ host.append(rare);
+}
+w.PetaliSpecialFlowers=Object.freeze({progress,isUnlocked:()=>progress()?.unlocked===true,render});
+if(doc){doc.addEventListener('DOMContentLoaded',()=>{render();new MutationObserver(render).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']})});w.addEventListener('petali-wallet-change',render)}
+})(window);
