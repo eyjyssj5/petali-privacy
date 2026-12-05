@@ -62,7 +62,7 @@ export async function creditCatalog(env,user,wallet){
   if(!wallet?.code)fail(401,'AUTH_REQUIRED');
   // Check signing credentials before presenting a purchasable catalog.
   try{await appleJWT(env)}catch{fail(503,'CREDIT_STORE_UNAVAILABLE')}
-  return {products:cfg.products,accountToken:await accountToken(env,user.localId)};
+  return {products:cfg.products,accountToken:await accountToken(env,user.localId),wallet_environment:cfg.environment};
 }
 export async function redeemAppleCredits(env,user,wallet,transactionId){
   const cfg=config(env);await requireLedger(env.DB,cfg.environment);
