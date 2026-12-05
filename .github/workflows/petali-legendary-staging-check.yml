@@ -1,0 +1,24 @@
+name: PETALI legendary staging checks
+on:
+  push:
+    branches: [feature/petali-fiori-3d-20261205]
+    paths: ['android-snapshot-2026-10-27/**','.github/workflows/petali-legendary-staging-check.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          set -euo pipefail
+          cd android-snapshot-2026-10-27
+          python3 tests/legendary-test.py
+          node --check backend/cloudflare/worker-legendary.mjs
+          node --check gioco/special-flowers.js
+          python3 verifica_petali.py
+          npm ci --no-audit --no-fund
+          npm test
