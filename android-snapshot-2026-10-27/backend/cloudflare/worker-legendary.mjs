@@ -1,4 +1,5 @@
 import { CreditStoreError, creditCatalog, redeemAppleCredits, selectWalletEnvironment } from './ios-credit-store.mjs';
+import { GoogleCreditError, googleCreditReady, googleCreditCatalog, redeemGoogleCredits } from './google-credit-store.mjs';
 const PROJECT = 'petali-fiori';
 const CODE = /^PET-[0-9A-F]{16}$/;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -96,11 +97,19 @@ export default {async fetch(request,env){
     const path=new URL(request.url).pathname;
     if(request.method==='OPTIONS')return new Response(null,{status:204,headers});
     if(request.method==='GET'&&(path==='/'||path==='/health')){const s=await schema(env.DB),ready=s.tables===4&&s.triggers===3&&s.deletionTable===1&&!!env.FIREBASE_API_KEY;return json({app:'Petali',database:'connected',tables:s.tables,triggers:s.triggers,deletionTable:s.deletionTable,firebaseConfigured:!!env.FIREBASE_API_KEY,ready},ready?200:503)}
-    if(request.method!=='POST'||!['/rest/v1/rpc/petali_checkin','/rest/v1/rpc/petali_send_credits','/rest/v1/rpc/petali_unlock_flower','/rest/v1/rpc/petali_delete_account','/rest/v1/rpc/petali_ios_credit_catalog','/rest/v1/rpc/petali_ios_credit_redeem'].includes(path))fail(404,'NOT_FOUND');
+    if(request.method==='GET'&&path==='/android-credit-status')return json({ready:await googleCreditReady(env)});
+    if(request.method!=='POST'||!['/rest/v1/rpc/petali_android_credit_catalog','/rest/v1/rpc/petali_android_credit_redeem','/rest/v1/rpc/petali_checkin','/rest/v1/rpc/petali_send_credits','/rest/v1/rpc/petali_unlock_flower','/rest/v1/rpc/petali_delete_account','/rest/v1/rpc/petali_ios_credit_catalog','/rest/v1/rpc/petali_ios_credit_redeem'].includes(path))fail(404,'NOT_FOUND');
     const s=await schema(env.DB);if(s.tables!==4||s.triggers!==3||s.deletionTable!==1||!env.FIREBASE_API_KEY)fail(503,'UNAVAILABLE');
     const user=await actor(request,env);let b;try{const raw=await request.text();if(raw.length>4096)fail(413,'INVALID');b=JSON.parse(raw||'{}')}catch(e){if(e instanceof Failure)throw e;fail(400,'INVALID')}
     if(!b||typeof b!=='object'||Array.isArray(b))fail(400,'INVALID');
     if(path.endsWith('/petali_delete_account'))return json(await deleteAccount(env.DB,user,env));
+    if(path.endsWith('/petali_android_credit_catalog')||path.endsWith('/petali_android_credit_redeem')){
+      if(b.p_wallet_environment!==undefined&&b.p_wallet_environment!=='Production')fail(400,'INVALID_WALLET_ENVIRONMENT');
+      const wallet=await summary(env.DB,user.localId);
+      if(path.endsWith('/petali_android_credit_catalog'))return json(await googleCreditCatalog(env,user,wallet));
+      const result=await redeemGoogleCredits(env,user,wallet,b.product_id,b.purchase_token);
+      return json({...result,wallet:{...await summary(env.DB,user.localId),flower_preview:await canPreview(user),wallet_environment:'Production'}});
+    }
     env=await selectWalletEnvironment(env,b);
     const selectedSchema=await schema(env.DB);
     if(selectedSchema.tables!==4||selectedSchema.triggers!==3||selectedSchema.deletionTable!==1)fail(503,'UNAVAILABLE');
@@ -113,5 +122,5 @@ export default {async fetch(request,env){
     }
     const state=path.endsWith('/petali_checkin')?await checkin(env.DB,user,b):path.endsWith('/petali_send_credits')?await send(env.DB,user.localId,b):await unlock(env.DB,user.localId,b,preview);
     return json({...state,flower_preview:preview,wallet_environment:env.APPLE_IAP_ENVIRONMENT||'Production'});
-  }catch(e){if(e instanceof Failure||e instanceof CreditStoreError)return json({code:e.message,message:e.message},e.status);if(String(e?.message).includes('INSUFFICIENT_CREDITS'))return json({code:'INSUFFICIENT_CREDITS',message:'INSUFFICIENT_CREDITS'},400);return json({code:'UNAVAILABLE',message:'UNAVAILABLE'},503)}
+  }catch(e){if(e instanceof Failure||e instanceof CreditStoreError||e instanceof GoogleCreditError)return json({code:e.message,message:e.message},e.status);if(String(e?.message).includes('INSUFFICIENT_CREDITS'))return json({code:'INSUFFICIENT_CREDITS',message:'INSUFFICIENT_CREDITS'},400);return json({code:'UNAVAILABLE',message:'UNAVAILABLE'},503)}
 }};
