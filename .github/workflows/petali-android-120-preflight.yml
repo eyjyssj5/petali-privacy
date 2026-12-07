@@ -1,0 +1,88 @@
+name: PETALI Android 1.2.0 preflight
+on:
+  push:
+    branches: [feature/petali-android-120-20261207]
+    paths: ['android-snapshot-2026-10-27/**','.github/workflows/petali-android-120-preflight.yml']
+permissions:
+  contents: read
+jobs:
+  verify-android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.11.0'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: android-actions/setup-android@v3
+      - name: Install Android SDK 36
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Shared application regression checks
+        working-directory: android-snapshot-2026-10-27
+        run: |
+          set -euo pipefail
+          python3 verifica_petali.py
+          python3 tests/legendary-test.py
+          npm ci --no-audit --no-fund
+          npm test
+      - name: Build native Android bridge and unsigned AAB (no store publication)
+        working-directory: android-snapshot-2026-10-27
+        env:
+          PETALI_ADS_PLATFORM: android
+          PETALI_ADS_MODE: test
+          PETALI_ANDROID_VERSION_CODE: '20261207'
+          PETALI_FIREBASE_API_KEY: 'AIzaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA'
+        run: |
+          set -euo pipefail
+          npm install --save-exact @capacitor-community/admob@8.4.2 @capacitor/filesystem@8.1.2 @capacitor/share@8.0.1 --no-audit --no-fund
+          node native/configure-ads.mjs web
+          npm run build:bridge
+          node --check gioco/native-bridge.js
+          npx cap sync android
+          node native/configure-ads.mjs native
+          printf 'sdk.dir=%s\n' "$ANDROID_SDK_ROOT" > android/local.properties
+          printf '\nandroid.useAndroidX=true\nandroid.enableJetifier=true\n' >> android/gradle.properties
+          cd android
+          chmod +x gradlew
+          ./gradlew --no-daemon --stacktrace bundleRelease assembleDebug
+          test -s app/build/outputs/bundle/release/app-release.aab
+          test -s app/build/outputs/apk/debug/app-debug.apk
+          unzip -tq app/build/outputs/bundle/release/app-release.aab >/dev/null
+      - name: Verify actual Android package version, assets, SDK and native plugin
+        working-directory: android-snapshot-2026-10-27
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import zipfile,pathlib,re,json
+          root=pathlib.Path('gioco')
+          with zipfile.ZipFile('android/app/build/outputs/bundle/release/app-release.aab') as z:
+              for file in ('index.html','15-fiori-3d/index.html','shared-menu.css','shared-menu.js','wallet.js','wallet-i18n.js','paywall.js','rewards.js','regali.js','special-flowers.js','15-fiori-3d/catalogo.json','native-bridge.js','wallet-config.js','ad-config.js'):
+                  data=z.read('base/assets/public/'+file)
+                  assert data==(root/file).read_bytes(), 'Asset changed in package: '+file
+              for file in ('index.html','15-fiori-3d/index.html'):
+                  h=z.read('base/assets/public/'+file).decode()
+                  assert 'id="petali-menu-panel" class="petali-menu-panel" hidden' in h
+                  group=re.search(r'<details id="petali-language-options"[^>]*>(.*?)</details>',h,re.S)
+                  assert group and group.group(1).count('data-lingua=')==16
+              assert b"PetaliBilling" in z.read('base/assets/public/native-bridge.js')
+              assert b"PetaliShare" in z.read('base/assets/public/native-bridge.js')
+              assert b"PetaliCreditStore" in z.read('base/assets/public/native-bridge.js')
+              assert b"walletEnvironment" in z.read('base/assets/public/native-bridge.js')
+              assert b"panel.hidden=true" in z.read('base/assets/public/shared-menu.js')
+              special=z.read('base/assets/public/special-flowers.js')
+              for id in (b'magnolia',b'fiore-di-loto',b'narciso',b'middlemist-red'):
+                  assert id in special
+              assert b'ca-app-pub-3940256099942544/5224354917' in z.read('base/assets/public/ad-config.js')
+              print('AAB ASSETS VERIFIED: shared menus, 16 languages, wallet, 2D/3D seasonal flowers, billing and share bridge')
+          PY
+          APK=android/app/build/outputs/apk/debug/app-debug.apk
+          AAPT="$ANDROID_SDK_ROOT/build-tools/36.0.0/aapt"
+          "$AAPT" dump badging "$APK" | tee /tmp/petali-android-badging.txt
+          grep -q "package: name='com.aivevia.petali' versionCode='20261207' versionName='1.2.0'" /tmp/petali-android-badging.txt
+          grep -q "targetSdkVersion:'36'" /tmp/petali-android-badging.txt
+          grep -q "com.android.vending.BILLING" /tmp/petali-android-badging.txt
+          echo "ANDROID PREFLIGHT PASSED: com.aivevia.petali, 1.2.0 (20261207), target SDK 36"
