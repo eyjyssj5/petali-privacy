@@ -24,3 +24,5 @@ test('Google credit ledger grants real credits once and isolates test credits',(
 "except sqlite3.IntegrityError: pass",
 "assert db.execute('SELECT balance FROM wallets').fetchone()[0]==110"
 ].join('\n'),path.join(__dirname,'../backend/cloudflare/android-credit-ledger.sql')])});
+
+test('Google readiness verifies authenticated read permission without exposing purchase details',async()=>{const {verifyPlayAccess:v,googleCreditStatus:s}=await mod;let count=0;assert.equal(await v('mock-access',async(url,options)=>{count++;assert.match(url,/\/purchases\/voidedpurchases\?maxResults=1&fields=pageInfo$/);assert.equal(options.headers.Authorization,'Bearer mock-access');return new Response('{}',{status:200})}),true);assert.equal(await v('mock-access',async()=>new Response('{}',{status:403})),false);assert.equal(await v('mock-access',async()=>{throw Error('network')}),false);assert.equal(await s({}),false);assert.equal(count,1)});

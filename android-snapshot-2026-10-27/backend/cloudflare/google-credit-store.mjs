@@ -41,6 +41,29 @@ async function oauth(env){
  const d=await response.json();if(typeof d.access_token!=='string'||!Number.isFinite(d.expires_in))unavailable();
  cached={email:c.client_email,keyId:c.private_key_id,token:d.access_token,expires:Date.now()+d.expires_in*1000};return cached.token;
 }
+// A read-only Play API call validates both OAuth and app-scoped purchase permissions.
+export async function verifyPlayAccess(access,request=fetch){
+ try{
+  const r=await request(API+'voidedpurchases?maxResults=1&fields=pageInfo',{headers:{Authorization:'Bearer '+access},redirect:'error',signal:AbortSignal.timeout(5000)});
+  // Do not return or log purchase data.
+  if(r.body)await r.body.cancel().catch(()=>{});
+  return r.ok===true;
+ }catch{return false}
+}
+let accessCheck=null,accessPending=null;
+export async function googleCreditStatus(env){
+ if(!await googleCreditReady(env))return false;
+ const c=credentials(env),id=c.client_email+':'+c.private_key_id;
+ if(accessCheck?.id===id&&accessCheck.expires>Date.now())return accessCheck.ok;
+ if(accessPending?.id===id)return accessPending.promise;
+ const promise=(async()=>{
+  let ok=false;
+  try{ok=await verifyPlayAccess(await oauth(env))}catch{}
+  accessCheck={id,ok,expires:Date.now()+(ok?300000:15000)};
+  return ok;
+ })().finally(()=>{if(accessPending?.promise===promise)accessPending=null});
+ accessPending={id,promise};return promise;
+}
 async function googleGet(access,token){
  let r;try{r=await fetch(API+'productsv2/tokens/'+encodeURIComponent(token),{headers:{Authorization:'Bearer '+access,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{fail(503,'GOOGLE_VERIFICATION_UNAVAILABLE')}
  if(!r.ok)fail(r.status===400||r.status===404?400:503,r.status===400||r.status===404?'INVALID_GOOGLE_TRANSACTION':'GOOGLE_VERIFICATION_UNAVAILABLE');
@@ -61,7 +84,7 @@ export function validateGooglePurchase(tx,product,account,allowConsumed=false){
 const findPurchase=(db,hash)=>db.prepare('SELECT wallet_code,product_id,credits,environment,consumed_at FROM android_credit_purchases WHERE token_hash=?').bind(hash).first();
 async function testBalance(db,wallet){const r=await db.prepare("SELECT COALESCE(SUM(credits),0) AS balance FROM android_credit_purchases WHERE environment='Test' AND wallet_code=?").bind(wallet.code).first();return r.balance}
 export async function googleCreditCatalog(env,user,wallet){
- await requireReady(env);await oauth(env);
+ if(!await googleCreditStatus(env))unavailable();
  return {products:Object.entries(PRODUCTS).map(([id,credits])=>({id,credits})),accountToken:await accountToken(env,user,wallet),wallet_environment:'Production',testBalance:await testBalance(env.DB,wallet)};
 }
 export async function redeemGoogleCredits(env,user,wallet,product,token){
