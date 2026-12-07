@@ -11,3 +11,5 @@ jobs:
       - name: Live readiness (no credentials or purchases)
         run: |
           for i in $(seq 1 5); do curl -fsS --max-time 25 https://petali-credits.eyjyssj.workers.dev/android-credit-status; echo; sleep 5; done
+
+# Check granular OAuth readiness stage.

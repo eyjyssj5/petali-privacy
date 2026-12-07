@@ -28,18 +28,29 @@ async function accountToken(env,user,wallet){
 }
 let cached=null;
 async function oauth(env){
- const c=credentials(env);if(!c)unavailable();
+ const c=credentials(env);if(!c)fail(503,'OAUTH_CONFIG');
  if(cached?.email===c.client_email&&cached?.keyId===c.private_key_id&&cached.expires>Date.now()+60000)return cached.token;
  let key;
- try{const pem=c.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
- key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),ch=>ch.charCodeAt(0)),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign'])}catch{unavailable()}
- const now=Math.floor(Date.now()/1000),head=b64(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT'}))),payload=b64(enc.encode(JSON.stringify({iss:c.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',aud:OAUTH,iat:now,exp:now+3600})));
- const unsigned=head+'.'+payload,jwt=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned)));
+ try{
+  const pem=c.private_key.replace(/-----BEGIN PRIVATE KEY-----|-----END PRIVATE KEY-----|\s/g,'');
+  key=await crypto.subtle.importKey('pkcs8',Uint8Array.from(atob(pem),ch=>ch.charCodeAt(0)),{name:'RSASSA-PKCS1-v1_5',hash:'SHA-256'},false,['sign']);
+ }catch{fail(503,'OAUTH_KEY_IMPORT')}
+ let jwt;
+ try{
+  const now=Math.floor(Date.now()/1000);
+  const head=b64(enc.encode(JSON.stringify({alg:'RS256',typ:'JWT',kid:c.private_key_id})));
+  const payload=b64(enc.encode(JSON.stringify({iss:c.client_email,scope:'https://www.googleapis.com/auth/androidpublisher',aud:OAUTH,iat:now,exp:now+3600})));
+  const unsigned=head+'.'+payload;
+  jwt=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned)));
+ }catch{fail(503,'OAUTH_SIGN')}
  let response;
- try{response=await fetch(OAUTH,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt}),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{unavailable()}
- if(!response.ok)throw new GoogleCreditError(503,'OAUTH_HTTP_'+response.status);
- const d=await response.json();if(typeof d.access_token!=='string'||!Number.isFinite(d.expires_in))unavailable();
- cached={email:c.client_email,keyId:c.private_key_id,token:d.access_token,expires:Date.now()+d.expires_in*1000};return cached.token;
+ try{response=await fetch(OAUTH,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt}).toString(),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{fail(503,'OAUTH_NETWORK')}
+ if(!response.ok)fail(503,'OAUTH_HTTP_'+response.status);
+ let d;
+ try{d=await response.json()}catch{fail(503,'OAUTH_RESPONSE')}
+ const lifetime=Number(d?.expires_in);
+ if(typeof d?.access_token!=='string'||!d.access_token||!Number.isFinite(lifetime)||lifetime<=0)fail(503,'OAUTH_TOKEN_RESPONSE');
+ cached={email:c.client_email,keyId:c.private_key_id,token:d.access_token,expires:Date.now()+lifetime*1000};return cached.token;
 }
 // A read-only Play API call validates both OAuth and app-scoped purchase permissions.
 export async function verifyPlayAccess(access,request=fetch,report=()=>{}){
@@ -50,22 +61,19 @@ export async function verifyPlayAccess(access,request=fetch,report=()=>{}){
   report('PLAY_HTTP_'+r.status);return r.ok===true;
  }catch{report('PLAY_NETWORK');return false}
 }
-let accessCheck=null,accessPending=null;
+let accessCheck=null;
 let readinessCode='NOT_CHECKED';
 export const googleReadinessCode=()=>readinessCode;
 export async function googleCreditStatus(env){
  if(!credentials(env)){readinessCode='CONFIGURATION_INVALID';return false}
  if(!await googleCreditReady(env)){readinessCode='DATABASE_NOT_READY';return false}
  const c=credentials(env),id=c.client_email+':'+c.private_key_id;
- if(accessCheck?.id===id&&accessCheck.expires>Date.now())return accessCheck.ok;
- if(accessPending?.id===id)return accessPending.promise;
- const promise=(async()=>{
-  let ok=false;
-  try{ok=await verifyPlayAccess(await oauth(env),fetch,code=>{readinessCode=code})}catch(e){readinessCode=/^OAUTH_HTTP_[45][0-9]{2}$/.test(e?.message||'')?e.message:'OAUTH_UNAVAILABLE'}
-  accessCheck={id,ok,expires:Date.now()+(ok?300000:15000)};
-  return ok;
- })().finally(()=>{if(accessPending?.promise===promise)accessPending=null});
- accessPending={id,promise};return promise;
+ if(accessCheck?.id===id&&accessCheck.expires>Date.now()){readinessCode=accessCheck.code;return accessCheck.ok}
+ let ok=false,code='OAUTH_UNAVAILABLE';
+ try{ok=await verifyPlayAccess(await oauth(env),fetch,value=>{code=value})}catch(e){if(/^OAUTH_(?:HTTP_[45][0-9]{2}|CONFIG|KEY_IMPORT|SIGN|NETWORK|RESPONSE|TOKEN_RESPONSE)$/.test(e?.message||''))code=e.message}
+ readinessCode=code;
+ accessCheck={id,ok,code,expires:Date.now()+(ok?300000:15000)};
+ return ok;
 }
 async function googleGet(access,token){
  let r;try{r=await fetch(API+'productsv2/tokens/'+encodeURIComponent(token),{headers:{Authorization:'Bearer '+access,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{fail(503,'GOOGLE_VERIFICATION_UNAVAILABLE')}
