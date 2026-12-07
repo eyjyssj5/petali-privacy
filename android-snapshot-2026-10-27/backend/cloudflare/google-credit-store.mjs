@@ -37,28 +37,31 @@ async function oauth(env){
  const unsigned=head+'.'+payload,jwt=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned)));
  let response;
  try{response=await fetch(OAUTH,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt}),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{unavailable()}
- if(!response.ok)unavailable();
+ if(!response.ok)throw new GoogleCreditError(503,'OAUTH_HTTP_'+response.status);
  const d=await response.json();if(typeof d.access_token!=='string'||!Number.isFinite(d.expires_in))unavailable();
  cached={email:c.client_email,keyId:c.private_key_id,token:d.access_token,expires:Date.now()+d.expires_in*1000};return cached.token;
 }
 // A read-only Play API call validates both OAuth and app-scoped purchase permissions.
-export async function verifyPlayAccess(access,request=fetch){
+export async function verifyPlayAccess(access,request=fetch,report=()=>{}){
  try{
   const r=await request(API+'voidedpurchases?maxResults=1&fields=pageInfo',{headers:{Authorization:'Bearer '+access},redirect:'error',signal:AbortSignal.timeout(5000)});
   // Do not return or log purchase data.
   if(r.body)await r.body.cancel().catch(()=>{});
-  return r.ok===true;
- }catch{return false}
+  report('PLAY_HTTP_'+r.status);return r.ok===true;
+ }catch{report('PLAY_NETWORK');return false}
 }
 let accessCheck=null,accessPending=null;
+let readinessCode='NOT_CHECKED';
+export const googleReadinessCode=()=>readinessCode;
 export async function googleCreditStatus(env){
- if(!await googleCreditReady(env))return false;
+ if(!credentials(env)){readinessCode='CONFIGURATION_INVALID';return false}
+ if(!await googleCreditReady(env)){readinessCode='DATABASE_NOT_READY';return false}
  const c=credentials(env),id=c.client_email+':'+c.private_key_id;
  if(accessCheck?.id===id&&accessCheck.expires>Date.now())return accessCheck.ok;
  if(accessPending?.id===id)return accessPending.promise;
  const promise=(async()=>{
   let ok=false;
-  try{ok=await verifyPlayAccess(await oauth(env))}catch{}
+  try{ok=await verifyPlayAccess(await oauth(env),fetch,code=>{readinessCode=code})}catch(e){readinessCode=/^OAUTH_HTTP_[45][0-9]{2}$/.test(e?.message||'')?e.message:'OAUTH_UNAVAILABLE'}
   accessCheck={id,ok,expires:Date.now()+(ok?300000:15000)};
   return ok;
  })().finally(()=>{if(accessPending?.promise===promise)accessPending=null});

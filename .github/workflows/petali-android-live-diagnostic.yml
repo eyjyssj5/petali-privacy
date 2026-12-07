@@ -1,0 +1,13 @@
+name: Petali Android live diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/petali-android-120-20261207]
+    paths: ['.github/workflows/petali-android-live-diagnostic.yml']
+jobs:
+  diagnostic:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Live readiness (no credentials or purchases)
+        run: |
+          for i in $(seq 1 5); do curl -fsS --max-time 25 https://petali-credits.eyjyssj.workers.dev/android-credit-status; echo; sleep 5; done
