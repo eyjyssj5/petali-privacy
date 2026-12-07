@@ -44,7 +44,7 @@ async function oauth(env){
   jwt=unsigned+'.'+b64(await crypto.subtle.sign('RSASSA-PKCS1-v1_5',key,enc.encode(unsigned)));
  }catch{fail(503,'OAUTH_SIGN')}
  let response;
- try{response=await fetch(OAUTH,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt}).toString(),redirect:'error',signal:AbortSignal.timeout(10000)})}catch{fail(503,'OAUTH_NETWORK')}
+ try{response=await fetch(OAUTH,{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body:new URLSearchParams({grant_type:'urn:ietf:params:oauth:grant-type:jwt-bearer',assertion:jwt}).toString(),redirect:'manual',signal:AbortSignal.timeout(10000)})}catch{fail(503,'OAUTH_NETWORK')}
  if(!response.ok)fail(503,'OAUTH_HTTP_'+response.status);
  let d;
  try{d=await response.json()}catch{fail(503,'OAUTH_RESPONSE')}
@@ -55,7 +55,7 @@ async function oauth(env){
 // A read-only Play API call validates both OAuth and app-scoped purchase permissions.
 export async function verifyPlayAccess(access,request=fetch,report=()=>{}){
  try{
-  const r=await request(API+'voidedpurchases?maxResults=1&fields=pageInfo',{headers:{Authorization:'Bearer '+access},redirect:'error',signal:AbortSignal.timeout(5000)});
+  const r=await request(API+'voidedpurchases?maxResults=1&fields=pageInfo',{headers:{Authorization:'Bearer '+access},redirect:'manual',signal:AbortSignal.timeout(5000)});
   // Do not return or log purchase data.
   if(r.body)await r.body.cancel().catch(()=>{});
   report('PLAY_HTTP_'+r.status);return r.ok===true;
@@ -76,7 +76,7 @@ export async function googleCreditStatus(env){
  return ok;
 }
 async function googleGet(access,token){
- let r;try{r=await fetch(API+'productsv2/tokens/'+encodeURIComponent(token),{headers:{Authorization:'Bearer '+access,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{fail(503,'GOOGLE_VERIFICATION_UNAVAILABLE')}
+ let r;try{r=await fetch(API+'productsv2/tokens/'+encodeURIComponent(token),{headers:{Authorization:'Bearer '+access,Accept:'application/json'},redirect:'manual',signal:AbortSignal.timeout(10000)})}catch{fail(503,'GOOGLE_VERIFICATION_UNAVAILABLE')}
  if(!r.ok)fail(r.status===400||r.status===404?400:503,r.status===400||r.status===404?'INVALID_GOOGLE_TRANSACTION':'GOOGLE_VERIFICATION_UNAVAILABLE');
  return r.json();
 }
@@ -118,7 +118,7 @@ export async function redeemGoogleCredits(env,user,wallet,product,token){
   }
   if(!same(saved)||saved.credits!==purchase.credits||saved.environment!==environment)fail(409,'GOOGLE_TRANSACTION_CONFLICT');
   if(!purchase.consumed&&!saved.consumed_at){
-   let r;try{r=await fetch(API+'products/'+encodeURIComponent(product)+'/tokens/'+encodeURIComponent(token)+':consume',{method:'POST',headers:{Authorization:'Bearer '+access},redirect:'error',signal:AbortSignal.timeout(10000)})}catch{}
+   let r;try{r=await fetch(API+'products/'+encodeURIComponent(product)+'/tokens/'+encodeURIComponent(token)+':consume',{method:'POST',headers:{Authorization:'Bearer '+access},redirect:'manual',signal:AbortSignal.timeout(10000)})}catch{}
    if(!r?.ok){
     const recheck=validateGooglePurchase(await googleGet(access,token),product,account,true);
     if(!recheck.consumed||recheck.test!==purchase.test||recheck.credits!==purchase.credits)fail(503,'GOOGLE_CONSUME_PENDING');
