@@ -23,6 +23,7 @@ async function creditCall(method,options){
  }
 }
 const CreditStore=creditProxy?{name:'PetaliCreditStore',walletEnvironment:()=>creditCall('walletEnvironment',{}),products:options=>creditCall('products',options),unfinished:options=>creditCall('unfinished',options),purchase:options=>creditCall('purchase',options),finish:options=>creditCall('finish',options)}:null;
+const GoogleCreditStore=platform==='android'?{products:options=>Billing.creditProducts(options),unfinished:options=>Billing.unfinishedCredits(options),purchase:options=>Billing.purchaseCredit(options)}:null;
 const ShareGift=platform==='ios'?{async shareImage({gifBase64,pngBase64,text=''}){const gif=typeof gifBase64==='string',data=gif?gifBase64:pngBase64;if(!data||data.length>16000000)throw Error('Invalid image');const path='petali-regalo-'+Date.now()+(gif?'.gif':'.png');const {uri}=await Filesystem.writeFile({path,data,directory:Directory.Cache});if(!uri)throw Error('Missing local file');return Share.share({title:'PETALI',files:[uri],text,dialogTitle:'PETALI'})}}:AndroidShareGift;
 const ads=window.PetaliAdConfig||{};
 const adId=ads[platform];
@@ -83,4 +84,4 @@ const RewardAds={
    }finally{busy=false}
  }
 };
-window.PetaliNative = { Haptics, Purchases, ShareGift, Billing, CreditStore, RewardAds, platform };
+window.PetaliNative = { Haptics, Purchases, ShareGift, Billing, CreditStore, GoogleCreditStore, RewardAds, platform };

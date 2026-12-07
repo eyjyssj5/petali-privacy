@@ -39,6 +39,8 @@ jobs:
           python3 tests/legendary-test.py
           npm ci --no-audit --no-fund
           npm test
+          node --check backend/cloudflare/google-credit-store.mjs
+          node --check backend/cloudflare/worker-legendary.mjs
       - name: Build native Android bridge and unsigned AAB (no store publication)
         working-directory: android-snapshot-2026-10-27
         env:
@@ -79,6 +81,12 @@ jobs:
                   group=re.search(r'<details id="petali-language-options"[^>]*>(.*?)</details>',h,re.S)
                   assert group and group.group(1).count('data-lingua=')==16
               assert b"PetaliBilling" in z.read('base/assets/public/native-bridge.js')
+              assert b"GoogleCreditStore" in z.read('base/assets/public/native-bridge.js')
+              assert b"petali_android_credit_redeem" in z.read('base/assets/public/wallet.js')
+              assert b"android-credit-status" in z.read('base/assets/public/wallet.js')
+              dex=b''.join(z.read(n) for n in z.namelist() if n.startswith('base/dex/') and n.endswith('.dex'))
+              for marker in (b'creditProducts',b'purchaseCredit',b'unfinishedCredits',b'credits100',b'credits300',b'credits1000'):
+                  assert marker in dex, marker
               assert b"PetaliShare" in z.read('base/assets/public/native-bridge.js')
               assert b"PetaliCreditStore" in z.read('base/assets/public/native-bridge.js')
               assert b"walletEnvironment" in z.read('base/assets/public/native-bridge.js')

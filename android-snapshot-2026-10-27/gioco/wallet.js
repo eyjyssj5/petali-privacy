@@ -6,7 +6,7 @@ const enabled=['android','ios'].includes(native)&&cfg.url==='https://petali-cred
 const doc=w.document, KEY='petali.wallet.firebase.session.v1', PENDING='petali.wallet.pending.v1', INVITE='petali.wallet.firebase.invite.v1';
 let session=null,snap=null,refreshing=null,dialog=null,dialogKind='account',pendingLogin=null,busy=false,onDeleted=null,authMode='signin',authEmail='';
  let creditShop=null,creditShopAttempted=false;
-let walletMode='Production',walletModePromise=null;
+let walletMode='Production',walletModePromise=null,androidStoreReady=false,androidStatusPending=null,googleRecoveryPending=null;
 const storage={get(k){try{return JSON.parse(w.localStorage.getItem(k)||'null')}catch{return null}},set(k,v){if(v===null)w.localStorage.removeItem(k);else w.localStorage.setItem(k,JSON.stringify(v))}};
 if(enabled){const stored=storage.get(KEY);if(stored?.access_token&&stored?.refresh_token)session=stored}
 function lang(){return doc.documentElement.lang||'it'}
@@ -15,7 +15,7 @@ function notify(){w.dispatchEvent(new Event('petali-wallet-change'));renderMenu(
 function setSession(s){session=s;snap=null;creditShop=null;creditShopAttempted=false;storage.set(KEY,s);if(!s){storage.set(INVITE,null)}notify()}
 function normalSession(d){const access=d.idToken||d.id_token,refresh=d.refreshToken||d.refresh_token,uid=d.localId||d.user_id;if(!access||!refresh||!uid)throw new WalletError(401,'AUTH_REQUIRED');return {access_token:access,refresh_token:refresh,expires_at:Math.floor(Date.now()/1000)+Number(d.expiresIn||d.expires_in||3600),user_id:uid,email:d.email||session?.email||''}}
 class WalletError extends Error{constructor(status,code){super(code);this.status=status;this.code=code}}
-async function jsonFetch(url,body,headers){if(!enabled)throw new WalletError(503,'UNAVAILABLE');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);try{const r=await fetch(url,{method:'POST',headers,body,signal:controller.signal});const d=await r.json().catch(()=>({}));if(!r.ok)throw new WalletError(r.status,String(d.error?.message||d.message||d.code||'UNAVAILABLE').slice(0,200));return d}finally{clearTimeout(timer)}}
+async function jsonFetch(url,body,headers){if(!enabled)throw new WalletError(503,'UNAVAILABLE');const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),native==='android'&&url.includes('petali_android_credit_')?30000:15000);try{const r=await fetch(url,{method:'POST',headers,body,signal:controller.signal});const d=await r.json().catch(()=>({}));if(!r.ok)throw new WalletError(r.status,String(d.error?.message||d.message||d.code||'UNAVAILABLE').slice(0,200));return d}finally{clearTimeout(timer)}}
 async function request(path,body,token){const h={'Content-Type':'application/json'};if(token)h.Authorization='Bearer '+token;return jsonFetch(cfg.url+path,JSON.stringify(body||{}),h)}
 const firebase=(op,body)=>jsonFetch('https://identitytoolkit.googleapis.com/v1/accounts:'+op+'?key='+encodeURIComponent(cfg.key),JSON.stringify(body),{'Content-Type':'application/json'});
 async function refresh(force=false){if(!session)throw new WalletError(401,'AUTH_REQUIRED');if(!force&&session.expires_at>Date.now()/1000+60)return session.access_token;if(!refreshing)refreshing=(async()=>{const old=session;try{const d=await jsonFetch('https://securetoken.googleapis.com/v1/token?key='+encodeURIComponent(cfg.key),new URLSearchParams({grant_type:'refresh_token',refresh_token:old.refresh_token}).toString(),{'Content-Type':'application/x-www-form-urlencoded'});const ns=normalSession(d);if(session!==old||ns.user_id!==old.user_id)throw new WalletError(401,'AUTH_REQUIRED');session=ns;storage.set(KEY,ns);return ns.access_token}catch(e){if(session===old&&(e.status===400||e.status===401))setSession(null);throw e}finally{refreshing=null}})();return refreshing}
@@ -101,9 +101,67 @@ const creditLabels={
  ko:['크레딧 구매','팩 불러오기','팩을 사용할 수 없습니다. 결제가 시작되지 않았습니다.','Apple 승인 대기 중입니다.','구매 확인 대기 중입니다. 스토어를 다시 열어 주세요.','크레딧이 추가되었습니다.','다시 시도'],
  uk:['Купити кредити','Завантажити пакети','Пакети недоступні. Оплату не розпочато.','Очікується схвалення Apple.','Покупка очікує перевірки. Відкрийте магазин знову.','Кредити зараховано.','Повторити']
 };
-const creditText=i=>(creditLabels[lang()]||creditLabels.en)[i];
-const creditMenuEnabled=()=>enabled&&native==='ios';
-const creditNative=()=>creditMenuEnabled()?w.PetaliNative?.CreditStore:null;
+const creditText=i=>{const value=(creditLabels[lang()]||creditLabels.en)[i];return native==='android'?value.replace(/Apple/g,'Google Play'):value};
+const creditMenuEnabled=()=>enabled&&(native==='ios'||(native==='android'&&androidStoreReady));
+const creditNative=()=>creditMenuEnabled()?(native==='android'?w.PetaliNative?.GoogleCreditStore:w.PetaliNative?.CreditStore):null;
+const googleProducts=Object.freeze({credits100:100,credits300:300,credits1000:1000});
+async function checkAndroidStore(){
+ if(native!=='android'||!enabled)return;
+ if(!androidStatusPending)androidStatusPending=(async()=>{
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
+  try{const r=await fetch(cfg.url+'/android-credit-status',{cache:'no-store',signal:controller.signal});const d=await r.json();androidStoreReady=r.ok&&d.ready===true}
+  catch{androidStoreReady=false}finally{clearTimeout(timer)}
+  renderMenu();
+ })().finally(()=>{androidStatusPending=null});
+ return androidStatusPending;
+}
+async function redeemGoogleTransaction(shop,tx){
+ if(!session||session.user_id!==shop.uid||!Object.hasOwn(googleProducts,tx.id)||typeof tx.transactionId!=='string'||tx.transactionId.length<1||tx.transactionId.length>2048)throw new WalletError(400,'INVALID_GOOGLE_TRANSACTION');
+ try{
+  const result=await rpc('petali_android_credit_redeem',{product_id:tx.id,purchase_token:tx.transactionId});
+  if(session?.user_id!==shop.uid||result?.ok!==true||result.consumed!==true||result.productId!==tx.id||!Number.isSafeInteger(result.credits)||result.credits<1||typeof result.test!=='boolean')throw Error('Invalid credit response');
+  accept(result.wallet);
+  if(result.test){if(!Number.isSafeInteger(result.testBalance)||result.testBalance<result.credits)throw Error('Invalid test balance');shop.testBalance=result.testBalance}
+  return result;
+ }catch(e){throw new WalletError(503,'CREDIT_REDEEM_PENDING')}
+}
+async function googleCatalog(){
+ const plugin=creditNative(),uid=session?.user_id;
+ if(!plugin||!uid)throw new WalletError(503,'CREDIT_STORE_UNAVAILABLE');
+ const data=await rpc('petali_android_credit_catalog');
+ if(session?.user_id!==uid||data?.wallet_environment!=='Production'||!/^[a-f0-9]{64}$/.test(data.accountToken||'')||!Array.isArray(data.products)||data.products.length!==3||!Object.entries(googleProducts).every(([id,credits])=>data.products.some(p=>p.id===id&&p.credits===credits)))throw new WalletError(503,'CREDIT_STORE_UNAVAILABLE');
+ return {data,shop:{uid,accountToken:data.accountToken,items:[],testBalance:Number.isSafeInteger(data.testBalance)?data.testBalance:0}};
+}
+async function recoverGoogle(shop){
+ const plugin=creditNative();
+ try{const pending=await plugin.unfinished({ids:Object.keys(googleProducts),accountToken:shop.accountToken});for(const tx of pending.transactions||[]){try{await redeemGoogleTransaction(shop,tx)}catch{shop.recoveryPending=true}}}catch{shop.recoveryPending=true}
+}
+async function recoverGoogleOnResume(){
+ if(native!=='android'||!androidStoreReady||!session||!snap||busy||googleRecoveryPending)return;
+ googleRecoveryPending=(async()=>{try{const {shop}=await googleCatalog();await recoverGoogle(shop);if(creditShop?.uid===shop.uid){creditShop.recoveryPending=shop.recoveryPending===true;creditShop.testBalance=shop.testBalance}}catch{}})().finally(()=>{googleRecoveryPending=null});
+ return googleRecoveryPending;
+}
+async function loadGoogleShop(){
+ const plugin=creditNative(),{data,shop}=await googleCatalog();
+ // Recover completed purchases even if product discovery fails or an item is no longer listed.
+ if(googleRecoveryPending)await googleRecoveryPending;
+ await recoverGoogle(shop);
+ let local;try{local=await plugin.products({ids:Object.keys(googleProducts)})}catch{throw new WalletError(503,'CREDIT_STORE_UNAVAILABLE')}
+ if(session?.user_id!==shop.uid)throw new WalletError(401,'AUTH_REQUIRED');
+ shop.items=data.products.flatMap(p=>{const x=local.products?.find(q=>q.id===p.id);return x&&typeof x.price==='string'&&x.price.trim()?[{...p,price:x.price}]:[]});
+ if(!shop.items.length)throw new WalletError(503,'CREDIT_PRODUCTS_NOT_FOUND');
+ return shop;
+}
+async function buyGooglePack(shop,p){
+ if(googleRecoveryPending)await googleRecoveryPending;
+ if(shop.recoveryPending)throw new WalletError(503,'CREDIT_REDEEM_PENDING');
+ if(!session||session.user_id!==shop.uid||!shop.items.some(x=>x.id===p.id))throw new WalletError(401,'AUTH_REQUIRED');
+ const result=await creditNative().purchase({id:p.id,accountToken:shop.accountToken});
+ if(result?.status==='cancelled')return null;
+ if(result?.status==='pending')return creditText(3);
+ if(result?.status!=='verified'){shop.recoveryPending=true;throw new WalletError(503,'CREDIT_REDEEM_PENDING')}
+ try{const verified=await redeemGoogleTransaction(shop,{id:p.id,transactionId:result.transactionId});return verified.test?(lang()==='it'?'Acquisto di prova verificato. Saldo reale invariato.':'Test purchase verified. Real balance unchanged.'):creditText(5)}catch(e){shop.recoveryPending=true;throw e}
+}
 async function redeemCreditTransaction(shop,transactionId){
  if(!session||session.user_id!==shop.uid||!/^\d{1,32}$/.test(transactionId||''))throw new WalletError(400,'INVALID_APPLE_TRANSACTION');
  let result;
@@ -115,6 +173,7 @@ async function redeemCreditTransaction(shop,transactionId){
  return result.credits;
 }
 async function loadCreditShop(){
+ if(native==='android')return loadGoogleShop();
  const plugin=creditNative(),uid=session?.user_id;
  if(!plugin||!uid)throw new WalletError(503,'CREDIT_STORE_UNAVAILABLE');
  let data;
@@ -133,6 +192,7 @@ async function loadCreditShop(){
  return shop;
 }
 async function buyCreditPack(shop,p){
+ if(native==='android')return buyGooglePack(shop,p);
  if(shop.recoveryPending)throw new WalletError(503,'CREDIT_REDEEM_PENDING');
  if(!session||session.user_id!==shop.uid||!shop.items.some(x=>x.id===p.id))throw new WalletError(401,'AUTH_REQUIRED');
  const result=await creditNative().purchase({id:p.id,accountToken:shop.accountToken});
@@ -167,7 +227,7 @@ async function deleteAccount(password){
  if(session?.user_id===old.user_id){storage.set(pendingKey(),null);storage.set(inviteKey(old.user_id),null);setSession(null)}
 }
 let forceDeleteReauth=false;
-function errorText(e){const code=firebaseErrorCode(e);if(code==='INSUFFICIENT_CREDITS')return t('insufficient');if(code==='DELETION_PENDING')return t('deletionPending');const authIT={EMAIL_EXISTS:'Indirizzo già registrato. Premi Accedi.',INVALID_LOGIN_CREDENTIALS:'Email o password non corretti.',INVALID_PASSWORD:'Email o password non corretti.',EMAIL_NOT_FOUND:'Email o password non corretti.',INVALID_EMAIL:'Indirizzo email non valido.',INVALID_PASSWORD_LENGTH:'La password deve contenere almeno 6 caratteri.',WEAK_PASSWORD:'La password non rispetta i requisiti di sicurezza.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'La password non rispetta i requisiti di sicurezza.',TOO_MANY_ATTEMPTS_TRY_LATER:'Troppi tentativi. Riprova più tardi.',QUOTA_EXCEEDED:'Limite temporaneo del servizio di autenticazione.',USER_DISABLED:'Account disabilitato.',OPERATION_NOT_ALLOWED:'Metodo di autenticazione non disponibile.',INVALID_CODE:'Codice invito non valido.',INVITE_TOO_LATE:'Codice invito non utilizzabile.'};if(authIT[code])return (lang()==='it'?authIT[code]:t('authRequired'))+' ('+code+')';if(e?.authStage)return (lang()==='it'?'Errore di autenticazione Firebase.':t('authRequired'))+' ('+e.authStage+': '+code+')';if(['CREDIT_ENVIRONMENT_UNKNOWN','CREDIT_ENVIRONMENT_MISMATCH','CREDIT_SANDBOX_UNAVAILABLE'].includes(e?.code))return (lang()==='it'?'Ambiente acquisti Apple non disponibile. Riprova.':creditText(2))+' ('+e.code+')';if(e?.code==='CREDIT_REDEEM_PENDING')return creditText(4);if(['CREDIT_PLUGIN_UNAVAILABLE','CREDIT_STOREKIT_ERROR','CREDIT_PRODUCTS_NOT_FOUND'].includes(e?.code)){const it={CREDIT_PLUGIN_UNAVAILABLE:'Il collegamento nativo iOS agli acquisti non è disponibile.',CREDIT_STOREKIT_ERROR:'Apple StoreKit non riesce a caricare i prodotti.',CREDIT_PRODUCTS_NOT_FOUND:'Apple non restituisce i tre prodotti. Verifica gli identificativi e la disponibilità in App Store Connect.'};return (lang()==='it'?it[e.code]:creditText(2))+' ('+e.code+')'}if(e?.code==='CREDIT_STORE_UNAVAILABLE')return creditText(2);if(e?.code==='PENDING')return t('pendingRetry');if(e?.code==='RECENT_LOGIN_REQUIRED')return t('recentLogin');if(e?.code==='EMAIL_NOT_VERIFIED')return t('verifyEmail');if(e?.status===400||e?.status===409||e?.status===422)return t('invalid');if(e?.status===401)return t('authRequired');return t('unavailable')}
+function errorText(e){const code=firebaseErrorCode(e);if(code==='INSUFFICIENT_CREDITS')return t('insufficient');if(code==='DELETION_PENDING')return t('deletionPending');const authIT={EMAIL_EXISTS:'Indirizzo già registrato. Premi Accedi.',INVALID_LOGIN_CREDENTIALS:'Email o password non corretti.',INVALID_PASSWORD:'Email o password non corretti.',EMAIL_NOT_FOUND:'Email o password non corretti.',INVALID_EMAIL:'Indirizzo email non valido.',INVALID_PASSWORD_LENGTH:'La password deve contenere almeno 6 caratteri.',WEAK_PASSWORD:'La password non rispetta i requisiti di sicurezza.',PASSWORD_DOES_NOT_MEET_REQUIREMENTS:'La password non rispetta i requisiti di sicurezza.',TOO_MANY_ATTEMPTS_TRY_LATER:'Troppi tentativi. Riprova più tardi.',QUOTA_EXCEEDED:'Limite temporaneo del servizio di autenticazione.',USER_DISABLED:'Account disabilitato.',OPERATION_NOT_ALLOWED:'Metodo di autenticazione non disponibile.',INVALID_CODE:'Codice invito non valido.',INVITE_TOO_LATE:'Codice invito non utilizzabile.'};if(authIT[code])return (lang()==='it'?authIT[code]:t('authRequired'))+' ('+code+')';if(e?.authStage)return (lang()==='it'?'Errore di autenticazione Firebase.':t('authRequired'))+' ('+e.authStage+': '+code+')';if(['CREDIT_ENVIRONMENT_UNKNOWN','CREDIT_ENVIRONMENT_MISMATCH','CREDIT_SANDBOX_UNAVAILABLE'].includes(e?.code))return (lang()==='it'?'Ambiente acquisti Apple non disponibile. Riprova.':creditText(2))+' ('+e.code+')';if(e?.code==='CREDIT_REDEEM_PENDING')return creditText(4);if(['CREDIT_PLUGIN_UNAVAILABLE','CREDIT_STOREKIT_ERROR','CREDIT_PRODUCTS_NOT_FOUND'].includes(e?.code)){if(native==='android')return (lang()==='it'?'Pacchetti Google Play non disponibili. Verifica le opzioni di acquisto.':creditText(2))+' ('+e.code+')';const it={CREDIT_PLUGIN_UNAVAILABLE:'Il collegamento nativo iOS agli acquisti non è disponibile.',CREDIT_STOREKIT_ERROR:'Apple StoreKit non riesce a caricare i prodotti.',CREDIT_PRODUCTS_NOT_FOUND:'Apple non restituisce i tre prodotti. Verifica gli identificativi e la disponibilità in App Store Connect.'};return (lang()==='it'?it[e.code]:creditText(2))+' ('+e.code+')'}if(e?.code==='CREDIT_STORE_UNAVAILABLE')return creditText(2);if(e?.code==='PENDING')return t('pendingRetry');if(e?.code==='RECENT_LOGIN_REQUIRED')return t('recentLogin');if(e?.code==='EMAIL_NOT_VERIFIED')return t('verifyEmail');if(e?.status===400||e?.status===409||e?.status===422)return t('invalid');if(e?.status===401)return t('authRequired');return t('unavailable')}
 function el(tag,txt){const x=doc.createElement(tag);if(txt!==undefined)x.textContent=txt;return x}
 function btn(txt,fn){const b=el('button',txt);b.type='button';b.onclick=fn;return b}
 function field(label,kind='text',value=''){const wrap=el('label'),input=el('input');wrap.className='petali-wallet-field';wrap.append(el('span',label));input.type=kind;input.value=value;input.autocomplete='off';input.required=true;wrap.append(input);return {wrap,input}}
@@ -228,6 +288,7 @@ function paint(){
       d.append(btn(creditShopAttempted?creditText(6):creditText(1),load));
       if(!creditShopAttempted){creditShopAttempted=true;queueMicrotask(()=>{if(dialog===d&&dialogKind==='buy'&&!busy)load()})}
     }else{
+      if(native==='android'&&creditShop.testBalance>0)d.append(el('small',(lang()==='it'?'Crediti di prova (non spendibili): ':'Test credits (not spendable): ')+creditShop.testBalance));
       for(const p of creditShop.items)d.append(btn(p.credits+' '+(w.PetaliRewards?.label?.(0)||t('amount'))+' · '+p.price,()=>void run(()=>buyCreditPack(creditShop,p),x=>x)));
       d.append(btn(creditText(6),load));
     }
@@ -241,7 +302,7 @@ function paint(){
  }d.append(close)
 }
 function renderMenu(){if(!doc)return;for(const [id,k,kind] of [['petali-wallet-account','account','account'],['petali-wallet-send','sendTitle','send'],['petali-wallet-invite','inviteTitle','invite']]){const e=doc.getElementById(id);if(e){e.hidden=!enabled;if(enabled){e.textContent=t(k);e.onclick=()=>open(kind)}}}const account=doc.getElementById('petali-wallet-account');let b=doc.getElementById('petali-wallet-buy');if(account&&creditMenuEnabled()){if(!b){b=btn(creditText(0),()=>open('buy'));b.id='petali-wallet-buy';b.className=account.className;b.style.cssText=account.style.cssText;account.insertAdjacentElement('afterend',b)}b.textContent=creditText(0);b.onclick=()=>open('buy');b.hidden=false}else if(b)b.hidden=true}
-async function bootstrap(){if(!enabled)return;renderMenu();if(session){try{await checkin()}catch(e){console.warn('[PETALI wallet]',e.code||e.name);notify()}}}
+async function bootstrap(){if(!enabled)return;renderMenu();const status=native==='android'?checkAndroidStore():null;if(session){try{await checkin();if(native==='android'){await status;void recoverGoogleOnResume()}}catch(e){console.warn('[PETALI wallet]',e.code||e.name);notify()}}}
 w.PetaliWallet=Object.freeze({enabled,isAuthenticated:()=>!!session,snapshot:()=>snap,isUnlocked,unlock,bootstrap,open,renderMenu,deleteAccount});
 if(doc){doc.addEventListener('DOMContentLoaded',()=>{renderMenu();void bootstrap();new MutationObserver(renderMenu).observe(doc.documentElement,{attributes:true,attributeFilter:['lang']});doc.addEventListener('visibilitychange',()=>{if(!doc.hidden&&session)void bootstrap()})})}
 })(window);
