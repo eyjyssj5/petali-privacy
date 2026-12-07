@@ -104,3 +104,20 @@ jobs:
           grep -q "targetSdkVersion:'36'" /tmp/petali-android-badging.txt
           grep -q "com.android.vending.BILLING" /tmp/petali-android-badging.txt
           echo "ANDROID PREFLIGHT PASSED: com.aivevia.petali, 1.2.0 (20261207), target SDK 36"
+
+      - name: Verify live Worker and Google Play access without purchases
+        run: |
+          set -euo pipefail
+          BASE=https://petali-credits.eyjyssj.workers.dev
+          curl --retry 3 --max-time 30 -fsS "$BASE/health" | jq -e '.ready == true and .firebaseConfigured == true'
+          READY=0
+          for i in 1 2 3 4 5; do
+            if curl --max-time 25 -fsS "$BASE/android-credit-status" | jq -e '.ready == true'; then READY=1; break; fi
+            sleep 10
+          done
+          test "$READY" = 1
+          for endpoint in petali_android_credit_catalog petali_android_credit_redeem; do
+            STATUS=$(curl --max-time 20 -sS -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' -d '{}' "$BASE/rest/v1/rpc/$endpoint")
+            test "$STATUS" = 401
+          done
+          echo "WORKER LIVE + GOOGLE PLAY ACCESS VERIFIED; unauthenticated purchase endpoints rejected."
