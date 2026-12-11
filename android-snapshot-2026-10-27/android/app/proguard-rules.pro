@@ -39,3 +39,13 @@
     @com.getcapacitor.annotation.ActivityCallback <methods>;
     @com.getcapacitor.annotation.PermissionCallback <methods>;
 }
+
+# Capacitor loads plugin classes by name from capacitor.plugins.json.
+# Keep only bridge entry points, not whole advertising/payment SDK packages.
+-keep @com.getcapacitor.annotation.CapacitorPlugin class * extends com.getcapacitor.Plugin {
+    public <init>();
+    @com.getcapacitor.PluginMethod public <methods>;
+}
+-keepclassmembers class * extends com.getcapacitor.Plugin {
+    @com.getcapacitor.PluginMethod public <methods>;
+}
